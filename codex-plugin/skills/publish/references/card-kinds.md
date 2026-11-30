@@ -88,9 +88,7 @@ board card, nested inside a fractal `doc`, and full-screen at its solo
   single card is a batch of one); intent (section/layout/anchor `{cardId|ref,
   relation: after|before|under|beside|into}`, batch-level or per card), never
   coordinates — `docs {topic:"board:composing"}`.
-- Payload mismatches 400 with `{code, index}` naming the bad item and a `see`
-  pointer into the docs tree — follow it. `undo {board}` reverts your last
-  batch when the receipt reads wrong.
+- On payload errors, follow the `see` pointer for the reported `index`.
 - Kinds with a whole workflow of their own: `diagram` and `page` →
   `references/diagram.md` and `references/pages.md` (quality loop, imports,
   round-trip, deep links).

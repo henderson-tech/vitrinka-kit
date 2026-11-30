@@ -14,6 +14,7 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 - Spell another workspace's task `"<workspace>/<id>"` on every id-only call (`get`, `hand_back`, `spot`, `update`, `read_task_ref`), or pass `workspace`; if the workspace that answered is not the task's, say which answered and stop.
 - A check on your own work (a merge, a deploy confirmation, "verify X on preview", a look) is a STEP on the bound task, never a child.
 - A child task is only for work that needs its own session, PR or QA record.
+- Filing is never a question: default or unset, named in `summary`.
 - A decision is asked while a human is in the session (one batch, once no agent or run of yours is in flight; meanwhile do what does not depend on it) and its answer recorded in `summary`, never filed as `Decide:`; a `human` gate or `decide: true` is only for a run nobody attends (a Workflow, a headless or scheduled run).
 - Never decide a human's call silently in code.
 - Print every `url` and `rendered` exactly as returned; never hand-compose a task URL.

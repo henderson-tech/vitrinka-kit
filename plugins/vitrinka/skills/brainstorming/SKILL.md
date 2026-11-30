@@ -15,7 +15,7 @@ Do NOT write code, scaffold, or invoke implementation skills until the decision 
 
 ## Laws
 
-- Bind scope before filing: resume the project's explicit session binding; unknown asks for an active sprint or **No sprint** and persists the choice before the feature is created.
+- File with the session's scope; never ask for a sprint (`work` skill: filing never blocks).
 - Children and required follow-ups inherit approved scope; never infer scope from dates or the sole active sprint.
 - `default` spends 1–3 rounds; the argument `deep` lifts the limits, puts the board on from the start and forces the architectural path; both produce the same log, brief and Plan chapter.
 - Prototype code under `deep` is labelled throwaway and never lands on the branch.
@@ -47,8 +47,7 @@ Do NOT write code, scaffold, or invoke implementation skills until the decision 
 
 ## Closing question
 
-- The last `AskUserQuestion` is "In which style to implement?", opening with this session's context reading (tokens and percent).
-- A mostly spent session never recommends Build here.
+- Build here unless the session is mostly spent; then the last `AskUserQuestion` is "In which style to implement?", opening with its context reading (tokens and percent), never recommending Build here.
 - **Build here**: this session, the feature worktree, the whole remaining budget.
 - **Fresh session**: after the hand-back, run `vitrinka qa session launch '<task url>' '<feature worktree abs path>'`, the only launch route (it runs `$VITRINKA_SESSION_LAUNCHER`, `vybava fleet continue` where Výbava is installed; never wrap that variable in `sh -c`); exit 0: print its receipt line and stop; non-zero (unset, refused, failed): keep building here while this session can carry it, else print `/continue <task url>` for the user to run, never type it, and stop.
 - **Subagents**: fresh native agents (never `fork`), one per ordered `Work package` with disjoint files, `model` and `effort` set on each call, one long-running reviewer for the whole change, kept across phases to check the fixes.

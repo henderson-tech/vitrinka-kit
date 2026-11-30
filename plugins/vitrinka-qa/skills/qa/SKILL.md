@@ -44,7 +44,7 @@ Modes: `qa usertest` tests like a user; `qa review [board] [journey] [eve]` file
 - Local (default): you judge with your own eyes; never call `review_judge`, poll jobs or name Eve.
 - `eve`: Eve judges server-side; you re-verify her findings against the code and file none of your own.
 - Never mix modes in one run.
-- Phase 0: with a journey or `eve`, `list {kind: "section", board}` (`journeys[]` = key, pass count, latest pass); without a journey review the whole board or ask which section.
+- Phase 0: with a journey or `eve`, `list {kind: "section", board}` (`journeys[]` = key, pass count, latest pass); without a journey review the whole board.
 - Phase 0: `review_brief {project, persona?}` (CLI `vitrinka review brief [--project acme] [--persona "…"]`) is the ONE rubric; never retype one.
 - A misfiring rule is fixed at its source: `vitrinka review rules get <id>`, edit, `vitrinka review rules lint --fix <file>`, `vitrinka review rules put <file>` (`docs {topic: "review"}`).
 - `eve` Phase 0: `review_judgments {board}`; a `running` job means wait (a second request 409s); a recent `failed` with a timeout after a deploy window means re-request.
