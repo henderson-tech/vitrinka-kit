@@ -7,7 +7,7 @@ metadata:
 
 # publish
 
-Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact [standalone|page|diagram|docs]` authors.
+Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact [standalone|page|diagram|docs|review]` authors.
 
 ## Pick the mode
 
@@ -22,6 +22,7 @@ Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact
 - `artifact page`: a markdown document card on a board, repo-file-backable; read `references/pages.md`.
 - `artifact diagram`: ONE architecture diagram card, laid out by the server, refreshable from repo truth; read `references/diagram.md`.
 - `artifact docs`: a repo's living documentation board (diagrams, pages, deep links); read `references/docs.md`.
+- `artifact review`: tasks a client answers by link: `create {kind:"review"}` with `items`, then `kind:"review_release"`.
 - Card kinds and doctrine: `references/card-kinds.md`; runtime shelf: `references/runtime.md`; wire fields: `references/wire-fields.md`.
 
 ## Delegate composition
