@@ -2497,13 +2497,16 @@ function hostCall(cmd, extra) {
 // the base URL and token from it instead of making the tester paste them. Only
 // ever FILLS empty settings; whatever the options page saved always wins.
 async function seedConfig() {
-  const { base = "", token = "" } = await chrome.storage.local.get(["base", "token"]);
-  if (base && token) return false;
+  // A person who signed out (options page) chose no token: the CLI's is
+  // never seeded back behind them, only on Fill from the vitrinka CLI.
+  const { base = "", token = "", tokenKind = "" } = await chrome.storage.local.get(["base", "token", "tokenKind"]);
+  const signedOut = tokenKind === "signedOut";
+  if (base && (token || signedOut)) return false;
   const r = await hostCall("config");
   if (!r.ok) return false;
   const patch = {};
   if (!base && r.base) patch.base = String(r.base).replace(/\/$/, "");
-  if (!token && r.token) patch.token = String(r.token);
+  if (!token && !signedOut && r.token) { patch.token = String(r.token); patch.tokenKind = "cli"; }
   if (!Object.keys(patch).length) return false;
   await chrome.storage.local.set(patch);
   console.info("vitrinka: settings seeded from the vitrinka CLI on this machine");
@@ -2645,13 +2648,15 @@ const meSettled = new Set();
 // configured credential, else a static line. null only while a recorder token's first /me
 // read is in flight — bounded by ME_TIMEOUT_MS.
 async function currentMe(cfg) {
-  const { hudMe = null, hudMeFor = "" } = await chrome.storage.local.get(["hudMe", "hudMeFor"]);
+  const { hudMe = null, hudMeFor = "", tokenKind = "" } = await chrome.storage.local.get(["hudMe", "hudMeFor", "tokenKind"]);
   const key = await credKey(cfg);
   if (hudMe && hudMeFor === key) return hudMe;
   const { token, workspace } = cfg || await getConfig();
   const rec = await getState();
   const ws = (rec && rec.workspace) || workspace;
-  if (!isRecorderToken(token)) return staticAccount(token ? "API token" : "No token", ws);
+  // The options page's "Sign in as you" stores tokenKind "app" beside the
+  // token: the person's own sign-in, not a token pasted or taken from the CLI.
+  if (!isRecorderToken(token)) return staticAccount(!token ? "No token" : tokenKind === "app" ? "Signed in" : "API token", ws);
   return meSettled.has(key) ? staticAccount("", ws) : null;
 }
 

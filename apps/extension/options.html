@@ -38,6 +38,8 @@
   #linkQr { display: block; background: #fff; border-radius: 8px; padding: 6px; }
   #advanced { margin-top: 18px; }
   #advanced summary { cursor: pointer; color: #a8a099; font-size: 12px; }
+  #advanced p { margin: 10px 0 0; }
+  #account { font: 500 11px/1.4 ui-monospace, Menlo, monospace; color: #a8a099; margin-top: 14px; }
   /* manifest icons (vendor/vitrinka-icons.js): 1em, currentColor, sized by the host's font */
   svg { width: 1em; height: 1em; vertical-align: -.125em; }
 </style>
@@ -49,29 +51,37 @@
   <p>The recorder talks to your vitrinka instance. The simplest way in is
      <strong>Link this browser</strong>: vitrinka shows a code, you approve it
      in a signed-in tab, and this browser receives a recorder token that can
-     only create sessions in the workspace you pick — nothing else. A
-     <code>vkp_</code> personal token still works for an account that records
-     into several workspaces. Project ↔ domain mapping lives in each vitrinka
-     project's settings. If the <code>vitrinka</code> CLI is set up on this
-     machine these are filled in for you.</p>
+     only create sessions in the workspace you pick — nothing else. To record
+     into several workspaces, <strong>Sign in as you</strong> instead: the same
+     approval gives this browser your own sign-in, and what it records reads
+     as you. Project ↔ domain mapping lives in each vitrinka project's
+     settings. If the <code>vitrinka</code> CLI is set up on this machine the
+     base URL is filled in for you.</p>
   <label for="base">Base URL</label>
   <input id="base" placeholder="https://app.vitrinka.ai">
   <div class="btns">
     <button id="link">Link this browser</button>
+    <button class="ghost" id="signin">Sign in as you</button>
     <span id="linkStatus"></span>
   </div>
   <div id="linkBox" hidden>
     <p>Approve this code in vitrinka — <a id="linkOpen" href="#" target="_blank" rel="noopener">open the approval page</a>
        or scan the QR with a phone that is signed in:</p>
     <code id="linkCode" class="bigcode"></code>
-    <img id="linkQr" alt="Scan to link" width="160" height="160">
+    <img id="linkQr" alt="Scan to approve" width="160" height="160">
+    <div class="btns"><button class="ghost" id="linkCancel">Cancel</button></div>
+  </div>
+  <div class="btns" id="accountRow">
+    <span id="account"></span>
+    <button class="ghost" id="signout" hidden>Sign out</button>
   </div>
   <details id="advanced">
-    <summary>Advanced — workspace and token by hand</summary>
+    <summary>Advanced — pin a workspace</summary>
+    <p>Only for a sign-in that belongs to several workspaces. Left blank, each
+       recording resolves its workspace from the tab's host; a recorder link
+       is already pinned to the workspace you picked.</p>
     <label for="workspace">Workspace</label>
     <input id="workspace" placeholder="acme" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <label for="token">Token</label>
-    <input id="token" type="password" placeholder="vkp_… or vkr_…">
   </details>
   <div class="btns">
     <button id="save">Save &amp; test</button>

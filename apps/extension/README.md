@@ -15,12 +15,17 @@ sidebar. Decisions: `docs/specs/2026-07-24-journey-recorder-decisions.md`.
    and the browser receives an ingest-only `vkr_` recorder token pinned to
    the workspace you picked (recorder decisions 2026-09-21 D5; the same
    device-code dance as `vitrinka login` and the in-app recorders). Under
-   **Advanced** a `vkp_` personal token still works for an account that
-   records into several workspaces: left blank, each recording then resolves
-   its workspace from the tab's host across every workspace the token's owner
-   belongs to (`GET /api/v1/recorder/resolve`) — a fixit tab records into
-   fixit, an example-platform tab into example-platform. A host two workspaces both claim asks you to
-   pin one here.
+   For an account that records into several workspaces, press **Sign in as
+   you** instead: the same approval (kind `app`) gives the browser the
+   person's own `vkp_` sign-in, whose writes the server attributes to the
+   person rather than their agent (vt-3357). No token is ever pasted. With no
+   workspace pinned under **Advanced**, each recording then resolves its
+   workspace from the tab's host across every workspace the owner belongs to
+   (`GET /api/v1/recorder/resolve`) — a fixit tab records into fixit, an
+   example-platform tab into example-platform. A host two workspaces both
+   claim asks you to pin one there. A token stored before sign-in existed, or
+   taken from the CLI, keeps working until replaced; Settings names it as
+   reading as your agent.
 3. In vitrinka, give the project its domain rules
    (`PUT /api/v1/projects/{project}/settings`), e.g.
    `{"domains":[{"pattern":"*.fixit.dev.example-host.test","environment":"development"}]}` —

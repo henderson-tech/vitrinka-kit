@@ -29,6 +29,7 @@ Do NOT write code, scaffold, or invoke implementation skills until the decision 
 - The feature epic is the record; the feature has ONE worktree, created when the epic exists; the log and the brief are its first commits and the build continues on that branch.
 - Never open a docs-only PR for the log; never create a second worktree for the code.
 - Write the brief before code; never write a separate implementation plan (`docs/plans/*-implementation.md`, phased WP documents): the brief's work packages are the plan.
+- `T3CODE_THREAD_ID` set (a T3 Code thread): brainstorm-flow § "In a T3 Code thread" replaces the map message (`send_to_user`), question tool, board handover (name the panel, URL as an "Open in browser" line), worktree (branch carries `vt-<id>`; `t3_worktree_handoff`, never `git worktree add`), Fresh session (`t3_thread_launch`), Subagents (`delegate_task`) and listening.
 
 ## Decision log
 

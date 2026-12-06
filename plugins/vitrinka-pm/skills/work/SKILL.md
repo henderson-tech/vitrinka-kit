@@ -45,7 +45,7 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 ## work handoff
 
 - End a bound task's work with ONE `hand_back {id, summary, …}` (CLI `vitrinka task handback [id] [-] --flags`, `-` reads the body from stdin); never a chat-only next-steps list.
-- Print `rendered` verbatim: same lines, order and urls, nothing added; a line you want to add is a field you forgot, so call again.
+- Print `rendered` verbatim, unfenced: same lines, order and urls, nothing added; a missing line is a field you forgot, so call again.
 - `next` holds only what the human must do; build what you can do before the hand-back; a remainder that outgrew the context says so in `buildOn`.
 - `next` items land as steps (`kind` step · human · date · action, `who`, `at`, optional `when`); `task: true` files a child instead.
 - Every human gate carries `ask` (≤ 90 characters, verb first, no ids, paths or links) and `why`.
