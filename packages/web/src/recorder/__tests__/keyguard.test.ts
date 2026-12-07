@@ -59,3 +59,19 @@ describe('guardsKey', () => {
     expect(guardsKey(key('Escape', [TEXTAREA, HUD]))).toBe(false);
   });
 });
+
+describe('a keydown without a key (Chrome autofill)', () => {
+  // Autofill dispatches a plain Event('keydown'): `key` and `code` are undefined. It used to throw on `key.length`.
+  const autofill = (path: readonly unknown[]) => ({ ...key('', path), key: undefined, code: undefined }) as unknown as GuardedKey;
+
+  it('is not typing and never throws', () => {
+    expect(() => typingKey(autofill([]))).not.toThrow();
+    expect(typingKey(autofill([]))).toBe(false);
+    expect(typingKey({ ...autofill([]), ctrlKey: true } as GuardedKey)).toBe(false);
+  });
+
+  it('passes to the page even inside our hosts', () => {
+    expect(guardsKey(autofill([TEXTAREA, HUD]))).toBe(false);
+    expect(guardsKey(autofill([NOTE, SHEET]))).toBe(false);
+  });
+});

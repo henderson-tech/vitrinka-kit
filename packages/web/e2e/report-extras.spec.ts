@@ -331,7 +331,10 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   // At rest: flush with the right edge, below the middle, above the bottom inset; the name is only for the ear.
   const rest = (await fab.boundingBox())!;
   expect(Math.round(rest.x + rest.width)).toBe(1440);
-  expect(rest.width).toBeLessThan(60);
+  // A slim 12px tab (0.13.1) whose hit area still reaches 24px from the wall.
+  expect(Math.round(rest.width)).toBe(12);
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.hasAttribute('data-vitrinka-hud') ?? false, { x: 1440 - 20, y: rest.y + rest.height / 2 });
+  expect(hit).toBe(true);
   expect(rest.y).toBeGreaterThan(810 / 2);
   expect(rest.y + rest.height).toBeLessThanOrEqual(810 - 136);
   expect((await label.boundingBox())?.width ?? 0).toBeLessThan(1);

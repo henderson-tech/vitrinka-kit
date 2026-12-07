@@ -62,8 +62,12 @@ export interface GuardedKey {
   composedPath: () => readonly unknown[];
 }
 
-/** A key that edits text: a character, the caret and delete keys, or a text-editing chord. Enter, Escape and Tab never are. */
+/**
+ * A key that edits text: a character, the caret and delete keys, or a text-editing chord. Enter, Escape and Tab never are.
+ * A keydown without a string `key` is not typing: Chrome's autofill dispatches a plain `Event('keydown')`.
+ */
 export function typingKey(e: Omit<GuardedKey, 'composedPath'>): boolean {
+  if (typeof (e.key as unknown) !== 'string') return false;
   const char = e.key.length === 1;
   // AltGr (Ctrl+Alt on Windows) types @, {, € on Czech and other layouts.
   if (char && e.getModifierState?.('AltGraph')) return true;
