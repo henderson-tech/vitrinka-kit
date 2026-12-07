@@ -348,7 +348,7 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   expect(Math.round((await fab.boundingBox())!.x + (await fab.boundingBox())!.width)).toBe(1440);
 
   // Carried up and let go on the right half, it lands back on the right edge at that height — and the drop is no click.
-  const grip = { x: rest.x + 20, y: rest.y + rest.height / 2 };
+  const grip = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 };
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
   await page.mouse.move(1100, 260, { steps: 6 });
@@ -391,16 +391,16 @@ test('carried across the screen the drop comes off the wall as a pill, lands on 
   const rest = (await fab.boundingBox())!;
 
   // A press that barely travels is still a click.
-  await page.mouse.move(rest.x + 20, rest.y + 24);
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + 24);
   await page.mouse.down();
-  await page.mouse.move(rest.x + 22, rest.y + 25);
+  await page.mouse.move(rest.x + rest.width / 2 - 2, rest.y + 25);
   await page.mouse.up();
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Close' }).first().click();
   await expect(card).toBeHidden();
 
   // Carried, it leaves the wall: a free pill under the pointer, its feet gone (every corner round).
-  await page.mouse.move(rest.x + 20, rest.y + 24);
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + 24);
   await page.mouse.down();
   await page.mouse.move(900, 400, { steps: 6 });
   await page.mouse.move(220, 300, { steps: 8 });
