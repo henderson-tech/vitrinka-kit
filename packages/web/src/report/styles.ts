@@ -120,20 +120,20 @@ kbd {
   box-shadow: none;
   transition: top var(--dur-slow) var(--ease-smooth-out), transform 420ms var(--spring), padding var(--dur-fast) var(--ease-smooth-out);
 }
-/* The hit area reaches 12px past the tab toward the page (24px in all), transparent, never painted. */
+/* The hit area: a transparent band 24px deep from the wall (plus its inset), never painted. At rest it reaches
+   12px past the tab toward the page; grown, it lies inside the drop. It stays while the tab grows, so a pointer
+   that enters through it keeps its hover (removing it on :hover would drop the hover before the drop had grown). */
 .vr[data-launcher="edge"] .fab::before {
-  content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--tab);
+  content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: calc(2 * var(--tab) + var(--wall));
 }
 .vr[data-launcher="edge"][data-side="left"] .fab {
   --wall: env(safe-area-inset-left, 0px);
   right: auto; left: 0; transform-origin: 0 50%;
   padding: 0 0 0 var(--wall); border-radius: 0 24px 24px 0;
 }
-.vr[data-launcher="edge"][data-side="left"] .fab::before { right: auto; left: 100%; }
+.vr[data-launcher="edge"][data-side="left"] .fab::before { right: auto; left: 0; }
 .vr[data-launcher="edge"] .fab:is(:hover, :focus-visible, .dragging) { padding: 0 calc(11px + var(--wall)) 0 13px; }
 .vr[data-launcher="edge"][data-side="left"] .fab:is(:hover, :focus-visible, .dragging) { padding: 0 13px 0 calc(11px + var(--wall)); }
-/* Grown (hover, focus, carried, or becoming the card), the hit area is the drop itself. */
-.vr[data-launcher="edge"] .fab:is(:hover, :focus-visible, .dragging)::before { display: none; }
 .vr[data-launcher="edge"] .fab-shape {
   display: block; position: absolute; left: 0; top: -11px; width: 100%; height: calc(100% + 22px);
   overflow: visible; pointer-events: none;

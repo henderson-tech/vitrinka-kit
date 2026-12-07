@@ -382,6 +382,21 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   expect(Math.round((await fab.boundingBox())!.x + (await fab.boundingBox())!.width)).toBe(1440);
 });
 
+test('a pointer entering the slim tab through its hit area 20px from the wall keeps the hover while the tab grows', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 810 });
+  await page.goto(base);
+  await armed(page);
+  const fab = page.getByRole('button', { name: /^Report a problem/ });
+  const rest = (await fab.boundingBox())!;
+  expect(Math.round(rest.width)).toBe(12);
+  // Motion on: the tab grows over a transition, so the hit area must outlast the first frames of the hover.
+  await page.mouse.move(1440 - 20, rest.y + rest.height / 2);
+  await expect.poll(async () => (await fab.boundingBox())!.width).toBeGreaterThan(120);
+  await page.waitForTimeout(700);
+  expect(await fab.evaluate((el) => el.matches(':hover'))).toBe(true);
+  expect((await fab.boundingBox())!.width).toBeGreaterThan(120);
+});
+
 test('carried across the screen the drop comes off the wall as a pill, lands on the left edge, opens the card toward the middle and stays there; Alt+→ takes it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 810 });
   await page.goto(base);
