@@ -28,6 +28,8 @@ const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'O
 export const KEYBIND_STORAGE_KEY = 'report.keybind';
 
 export function readKeybindPress(e: KeyPress): KeybindVerdict {
+  // An autofill keydown is a plain Event with no key or code: nothing was pressed yet.
+  if (typeof (e.key as unknown) !== 'string' || typeof (e.code as unknown) !== 'string') return { kind: 'wait' };
   if (MODIFIER_KEYS.has(e.key)) return { kind: 'wait' };
   if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) return { kind: 'cancel' };
   if (!e.altKey && !e.ctrlKey && !e.metaKey) return { kind: 'bare' };

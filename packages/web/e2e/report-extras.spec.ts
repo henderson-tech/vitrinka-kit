@@ -331,7 +331,10 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   // At rest: flush with the right edge, below the middle, above the bottom inset; the name is only for the ear.
   const rest = (await fab.boundingBox())!;
   expect(Math.round(rest.x + rest.width)).toBe(1440);
-  expect(rest.width).toBeLessThan(60);
+  // A slim 12px tab (0.13.1) whose hit area still reaches 24px from the wall.
+  expect(Math.round(rest.width)).toBe(12);
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.hasAttribute('data-vitrinka-hud') ?? false, { x: 1440 - 20, y: rest.y + rest.height / 2 });
+  expect(hit).toBe(true);
   expect(rest.y).toBeGreaterThan(810 / 2);
   expect(rest.y + rest.height).toBeLessThanOrEqual(810 - 136);
   expect((await label.boundingBox())?.width ?? 0).toBeLessThan(1);
@@ -345,7 +348,7 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   expect(Math.round((await fab.boundingBox())!.x + (await fab.boundingBox())!.width)).toBe(1440);
 
   // Carried up and let go on the right half, it lands back on the right edge at that height — and the drop is no click.
-  const grip = { x: rest.x + 20, y: rest.y + rest.height / 2 };
+  const grip = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 };
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
   await page.mouse.move(1100, 260, { steps: 6 });
@@ -379,6 +382,21 @@ test('the edge drop rests on the right edge, names itself on hover, moves along 
   expect(Math.round((await fab.boundingBox())!.x + (await fab.boundingBox())!.width)).toBe(1440);
 });
 
+test('a pointer entering the slim tab through its hit area 20px from the wall keeps the hover while the tab grows', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 810 });
+  await page.goto(base);
+  await armed(page);
+  const fab = page.getByRole('button', { name: /^Report a problem/ });
+  const rest = (await fab.boundingBox())!;
+  expect(Math.round(rest.width)).toBe(12);
+  // Motion on: the tab grows over a transition, so the hit area must outlast the first frames of the hover.
+  await page.mouse.move(1440 - 20, rest.y + rest.height / 2);
+  await expect.poll(async () => (await fab.boundingBox())!.width).toBeGreaterThan(120);
+  await page.waitForTimeout(700);
+  expect(await fab.evaluate((el) => el.matches(':hover'))).toBe(true);
+  expect((await fab.boundingBox())!.width).toBeGreaterThan(120);
+});
+
 test('carried across the screen the drop comes off the wall as a pill, lands on the left edge, opens the card toward the middle and stays there; Alt+→ takes it back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 810 });
   await page.goto(base);
@@ -388,16 +406,16 @@ test('carried across the screen the drop comes off the wall as a pill, lands on 
   const rest = (await fab.boundingBox())!;
 
   // A press that barely travels is still a click.
-  await page.mouse.move(rest.x + 20, rest.y + 24);
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + 24);
   await page.mouse.down();
-  await page.mouse.move(rest.x + 22, rest.y + 25);
+  await page.mouse.move(rest.x + rest.width / 2 - 2, rest.y + 25);
   await page.mouse.up();
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Close' }).first().click();
   await expect(card).toBeHidden();
 
   // Carried, it leaves the wall: a free pill under the pointer, its feet gone (every corner round).
-  await page.mouse.move(rest.x + 20, rest.y + 24);
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + 24);
   await page.mouse.down();
   await page.mouse.move(900, 400, { steps: 6 });
   await page.mouse.move(220, 300, { steps: 8 });

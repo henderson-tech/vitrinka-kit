@@ -1147,7 +1147,7 @@ export class ReportWidget {
           }
           if (this.recordingBind) return;
           // ⌘Z / Ctrl+Z takes the newest mark back — unless a field is being typed in, whose own undo wins.
-          if (this.marking && (ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'z' && !typing()) {
+          if (this.marking && (ev.metaKey || ev.ctrlKey) && !ev.shiftKey && !ev.altKey && typeof ev.key === 'string' && ev.key.toLowerCase() === 'z' && !typing()) {
             ev.preventDefault();
             this.markers = renumberDrawn(this.markers.slice(0, -1));
             this.renderMarks();

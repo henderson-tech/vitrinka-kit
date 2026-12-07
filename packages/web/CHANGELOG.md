@@ -1,5 +1,22 @@
 # @vitrinka/web
 
+## 0.13.1
+
+- **Autofill keydowns no longer throw.** Chrome's autofill dispatches a plain
+  `Event('keydown')` with no `key`. The HUD host's window key guard read
+  `key.length` on it and threw a `TypeError` on every autofilled page (each
+  one a full error replay in the host's Sentry). A keydown without a string
+  `key` is now not typing; the reporter's ⌘Z mark undo and the shortcut
+  recorder skip it the same way.
+- **The edge drop rests as a slim tab.** At rest it is 12 px thick, flush
+  to the side edge it sits on, so it no longer covers a page's right-edge
+  buttons or bottom bar on a phone. Hovered, focused or carried it grows its
+  glyph and name into the full drop as before. A transparent extension keeps
+  its hit area 24 px from the edge; a notch or home-indicator side adds its
+  safe-area inset on the wall side; a closer white glow keeps it findable on
+  a dark page. Under reduced motion it changes at once. What happens once it
+  opens is unchanged.
+
 ## 0.13.0
 
 - **The drop becomes the card.** Opening Report a problem from the edge drop

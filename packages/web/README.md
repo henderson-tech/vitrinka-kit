@@ -307,11 +307,11 @@ view. The minutes before are attached under your project's **capture
 profile** (set in vitrinka; see [`docs/PROTOCOL.md`](../../docs/PROTOCOL.md)
 § Report a problem). You need the project's report key (`vkb_…`).
 
-**The drop.** The launcher is a small ink drop resting on the right edge, a
+**The drop.** The launcher is a slim ink tab, 12 px thick, resting flush on the right edge, a
 little below the middle — the edge is the flat surface it sits on, with a
 concave meniscus foot above and below where they meet, all one seamless
 shape. Hovered or focused it grows its name (**Report a problem** /
-**Nahlásit problém** / **Nahlásiť problém**) and swells. Click, hold and move
+**Nahlásit problém** / **Nahlásiť problém**) and swells into the full drop; its hit area reaches 24 px from the edge. Click, hold and move
 it and it comes off the wall as a free pill that follows the pointer
 anywhere, stretching the way it moves; let go, it lands on the nearer side
 edge — left or right — at that height, regrows its feet there and settles.

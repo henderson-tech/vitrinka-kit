@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'bun:test';
 
-import { DEFAULT_KEYBIND, keybindAria, keybindLabel, resolveKeybind } from '../keybind';
+import { DEFAULT_KEYBIND, type KeyPress, keybindAria, keybindLabel, readKeybindPress, resolveKeybind } from '../keybind';
 
 describe('resolveKeybind', () => {
   it('answers ⌥⇧A when nothing is stored, or what is stored cannot be read', () => {
@@ -29,5 +29,20 @@ describe('resolveKeybind', () => {
   it('names the chord in aria-keyshortcuts words, never a glyph', () => {
     expect(keybindAria(DEFAULT_KEYBIND)).toBe('Alt+Shift+A');
     expect(keybindAria({ code: 'KeyR', alt: false, ctrl: true, meta: true, shift: false })).toBe('Control+Meta+R');
+  });
+});
+
+describe('readKeybindPress', () => {
+  it('waits on a keydown without a key or code (Chrome autofill) instead of throwing or binding', () => {
+    const autofill = { key: undefined, code: undefined, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } as unknown as KeyPress;
+    expect(readKeybindPress(autofill)).toEqual({ kind: 'wait' });
+    expect(readKeybindPress({ ...autofill, altKey: true } as KeyPress)).toEqual({ kind: 'wait' });
+  });
+
+  it('still binds a real chord', () => {
+    expect(readKeybindPress({ key: 'r', code: 'KeyR', altKey: false, ctrlKey: true, metaKey: false, shiftKey: true })).toEqual({
+      kind: 'bind',
+      bind: { code: 'KeyR', alt: false, ctrl: true, meta: false, shift: true },
+    });
   });
 });

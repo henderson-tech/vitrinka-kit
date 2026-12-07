@@ -103,30 +103,58 @@ kbd {
   --drop-ink: var(--vr-drop-ink, #fff);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
 }
+/* At rest (0.13.1) the drop is a slim tab, 12px thick and flush to the wall, so it covers no page control
+   beside the edge; on hover, focus or a carry it grows its glyph and name toward the page. A home
+   indicator or notch side adds its inset on the wall side: the visible part stays 12px. */
 .vr[data-launcher="edge"] .fab {
+  --tab: 12px;
+  --wall: env(safe-area-inset-right, 0px);
   right: 0; bottom: auto; top: var(--vr-drop-top, 62vh);
   transform-origin: 100% 50%;
-  height: 48px; gap: 0; padding: 0 11px 0 13px;
+  height: 48px; min-width: calc(var(--tab) + var(--wall)); gap: 0;
+  padding: 0 var(--wall) 0 0;
   /* The painted shape is the path; this radius only shapes the focus ring and the hit area. */
   border-radius: 24px 0 0 24px;
   background: transparent; color: var(--drop-ink);
   font-size: 14px; font-weight: 500; letter-spacing: normal;
   box-shadow: none;
-  transition: top var(--dur-slow) var(--ease-smooth-out), transform 420ms var(--spring);
+  transition: top var(--dur-slow) var(--ease-smooth-out), transform 420ms var(--spring), padding var(--dur-fast) var(--ease-smooth-out);
+}
+/* The hit area: a transparent band 24px deep from the wall (plus its inset), never painted. At rest it reaches
+   12px past the tab toward the page; grown, it lies inside the drop. It stays while the tab grows, so a pointer
+   that enters through it keeps its hover (removing it on :hover would drop the hover before the drop had grown). */
+.vr[data-launcher="edge"] .fab::before {
+  content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: calc(2 * var(--tab) + var(--wall));
 }
 .vr[data-launcher="edge"][data-side="left"] .fab {
+  --wall: env(safe-area-inset-left, 0px);
   right: auto; left: 0; transform-origin: 0 50%;
-  padding: 0 13px 0 11px; border-radius: 0 24px 24px 0;
+  padding: 0 0 0 var(--wall); border-radius: 0 24px 24px 0;
 }
+.vr[data-launcher="edge"][data-side="left"] .fab::before { right: auto; left: 0; }
+.vr[data-launcher="edge"] .fab:is(:hover, :focus-visible, .dragging) { padding: 0 calc(11px + var(--wall)) 0 13px; }
+.vr[data-launcher="edge"][data-side="left"] .fab:is(:hover, :focus-visible, .dragging) { padding: 0 13px 0 calc(11px + var(--wall)); }
 .vr[data-launcher="edge"] .fab-shape {
   display: block; position: absolute; left: 0; top: -11px; width: 100%; height: calc(100% + 22px);
   overflow: visible; pointer-events: none;
   filter: drop-shadow(0 0 5px rgba(255, 255, 255, .13)) drop-shadow(-2px 4px 7px rgba(0, 0, 0, .2));
 }
 .vr[data-launcher="edge"][data-side="left"] .fab-shape { filter: drop-shadow(0 0 5px rgba(255, 255, 255, .13)) drop-shadow(2px 4px 7px rgba(0, 0, 0, .2)); }
+/* The slim tab at rest has too little body for the faint glow to find it on a dark page: a closer, brighter one
+   outlines it there (white, so a light page still shows nothing of it). */
+.vr[data-launcher="edge"] .fab:not(:hover, :focus-visible, .dragging) .fab-shape {
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)) drop-shadow(0 0 6px rgba(255, 255, 255, .22)) drop-shadow(-1px 2px 5px rgba(0, 0, 0, .2));
+}
+.vr[data-launcher="edge"][data-side="left"] .fab:not(:hover, :focus-visible, .dragging) .fab-shape {
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, .55)) drop-shadow(0 0 6px rgba(255, 255, 255, .22)) drop-shadow(1px 2px 5px rgba(0, 0, 0, .2));
+}
 .fab-shape .fill { fill: var(--drop-fill); }
 .vr[data-launcher="edge"] .fab-glyph, .vr[data-launcher="edge"] .fab-label { position: relative; }
-.vr[data-launcher="edge"] .fab-glyph { display: block; flex: none; }
+.vr[data-launcher="edge"] .fab-glyph {
+  display: block; flex: none; width: 0; overflow: hidden; opacity: 0;
+  transition: width var(--dur-fast) var(--ease-smooth-out), opacity var(--dur-quick) ease;
+}
+.vr[data-launcher="edge"] .fab:is(:hover, :focus-visible, .dragging) .fab-glyph { width: 18px; opacity: 1; }
 .vr[data-launcher="edge"] .fab-label {
   max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0;
   transition: max-width 460ms cubic-bezier(.34, 1.4, .64, 1), opacity .2s ease .06s, padding .3s ease;
@@ -518,7 +546,7 @@ a.row:hover { background: var(--faint); }
   /* The edge drop stays the still bead: no swell, stretch or wobble, and it moves without gliding. */
   /* The card swaps with the drop at once (widget.ts skips the morph) and its views swap without a fade. */
   .vr[data-launcher="edge"] .fab, .vr[data-launcher="edge"] .fab.gliding,
-  .vr[data-launcher="edge"] .fab-label { transition: none; }
+  .vr[data-launcher="edge"] .fab-label, .vr[data-launcher="edge"] .fab-glyph { transition: none; }
   .vr[data-launcher="edge"] .fab:hover, .vr[data-launcher="edge"] .fab:focus-visible, .vr[data-launcher="edge"] .fab.dragging { transform: none; }
   .vr[data-launcher="edge"] .fab.settle { animation: none; }
 }
