@@ -7,7 +7,7 @@ metadata:
 
 # tasks
 
-The verbs are the MCP generic verbs (`list · get · create · update · delete · search {kind}`; `docs {topic:"kind:task"}` per kind, `docs {topic:"tasks"}` for the engine) and the CLI (`vitrinka task|sprint|intake|project --help`). This skill holds only the laws the verbs do not print. Pickup, spot and hand-back are the `work` skill.
+The verbs are the MCP generic verbs (`list · get · create · update · delete · search {kind}`; `docs {topic:"kind:task"}` per kind, `docs {topic:"tasks"}` for the engine) and the CLI (`vitrinka task|sprint|intake|project --help`). This skill holds the laws the verbs do not print. Pickup, spot and hand-back are the `work` skill.
 
 ## Vocabulary
 
@@ -34,7 +34,7 @@ The verbs are the MCP generic verbs (`list · get · create · update · delete 
 - ONE owner task per external issue (GitHub, GitLab, Jira); a second attach answers `link_owned`; attach with `add_task_ref {kind: "external", ref: <url>}`, `vitrinka task links add <id> <url>` or `links` at creation (docs `guide:external-links`).
 - Before filing for an issue run `vitrinka task find <url>` (or `search {q: <url>, mode:"resolve"}`); it is exact, never a ranked guess.
 - Before filing anything run `search {mode:"similar", project, q: <draft title>}` and link, extend or follow a match instead of filing a twin.
-- Attachments are versioned, never replaced (each upload is also a Drive file, `docs kind:drive`): the same filename is the next version, `versionOf` names the lineage, a `distill` carries `derivedFrom`; never delete a version to clean up. `delete {kind:"task_ref", id, ref}` removes a wrong attachment.
+- Attachments are versioned, never replaced (Drive files too: `docs kind:drive`, `vitrinka drive`, `drive link` syncs a folder): a same name is the next version, `versionOf` names the lineage, a `distill` carries `derivedFrom`; never delete a version. `delete {kind:"task_ref", id, ref}` removes a wrong attachment.
 - Write a `hint` on everything you attach; `meta.tokens` tells the next reader the price.
 - Bodies reference by grammar, never URL: `<PREFIX>-<id>`, `vt-<id>`, `#<id>`, `owner/repo#123`, a repo path (`internal/web/foo.go:64`), an attachment's filename.
 - An unknown argument is a 400 naming the key and the accepted set: fix the call, never retry the same shape.

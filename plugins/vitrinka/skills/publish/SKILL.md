@@ -43,7 +43,7 @@ Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact
 - Hand back the server-returned `url` (it carries `/w/<workspace>`); never hand-compose `{base}/boards/<slug>`.
 - A standalone artifact hands back the `/a/<id>` URL `vitrinka board push` prints; there is no set page.
 - Slug = set-key: re-importing the same set updates the same board.
-- Look up every element shape in `docs` (alias `artifact_docs`; CLI `vitrinka docs <topic>`), never recall it; legacy shapes and retired kind names are rejected.
+- Read each element shape in `docs` (alias `artifact_docs`; CLI `vitrinka docs <topic>`), never recall; `docs domains` picks kinds; retired shapes are rejected.
 - `get_templates` first; never invent card shapes.
 - A renderer failure keeps its semantic source and is reported as a defect, never replaced by a raster or base64 figure or a hand-grown rectangle.
 - Edit an element by reference: `read_element {id}` (outline, revision, JSON Pointer paths; `{id, paths:[...]}` for values), then `edit_element {id, revision, edits:[{op, path, value}]}` (`replace`, `add` with `-` appending, `remove` without value).
