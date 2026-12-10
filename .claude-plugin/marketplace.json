@@ -24,7 +24,7 @@
       "name": "vitrinka-pm",
       "displayName": "Vitrinka PM",
       "source": "./plugins/vitrinka-pm",
-      "description": "The work loop on top of core: pick a task up, hand it back, file what you spot, drive the task engine and a project's release, keep personal todos and reminders. Ships the session hooks that stamp a run, cue a pickup and gate the hand-back.",
+      "description": "The work loop on top of core: pick a task up, hand it back, file what the user asks to be filed, drive the task engine and a project's release, keep personal todos and reminders. Ships the session hooks that stamp a run, cue a pickup and gate the hand-back.",
       "category": "productivity",
       "keywords": [
         "tasks",

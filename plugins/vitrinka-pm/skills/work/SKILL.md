@@ -1,21 +1,21 @@
 ---
 name: work
-description: "Use when a vitrinka task id or URL arrives (pickup), when bound work ends or the Stop gate asks (handoff), or when a 'later', out-of-scope or someone-should-decide thought appears (spot)."
+description: "Use when a vitrinka task id or URL arrives (pickup), when work on a task the user gave you ends or the Stop gate asks (handoff), or when the user asks to file something for later (spot)."
 metadata:
   vitrinka-contract: "2026-09-15"
 ---
 
 # work
 
-Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_back`; `work spot <what>` files what you will not do here. Contract: `docs {topic: "tasks"}`.
+Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_back`; `work spot <what>` files what the user asked to be filed. Contract: `docs {topic: "tasks"}`.
 
 ## Every mode
 
 - Spell another workspace's task `"<workspace>/<id>"` on every id-only call (`get`, `hand_back`, `spot`, `update`, `read_task_ref`), or pass `workspace`; if the workspace that answered is not the task's, say which answered and stop.
 - A check on your own work (a merge, a deploy confirmation, "verify X on preview", a look) is a STEP on the bound task, never a child.
-- A child task is only for work that needs its own session, PR or QA record.
-- Filing is never a question: default or unset, named in `summary`.
-- A decision is asked while a human is in the session (one batch, once no agent or run of yours is in flight; meanwhile do what does not depend on it) and its answer recorded in `summary`, never filed as `Decide:`; a `human` gate or `decide: true` is only for a run nobody attends (a Workflow, a headless or scheduled run).
+- You file no task for yourself: what you find in the path of the change (the branch, the suite that must go green, the screen you touched) you fix here, whoever broke it; what does not belong in this PR gets a second PR in the same session.
+- A task is filed only when the user asks for one.
+- What needs the user's account, device or decision is asked while a human is in the session (one batch, once no agent or run of yours is in flight; meanwhile do what does not depend on it) and its answer recorded in `summary`, never filed as `Decide:`; a run nobody attends (a Workflow, a headless or scheduled run) names it in its final report and, on a bound task, as a `next` human gate or `decide: true`.
 - Never decide a human's call silently in code.
 - Print every `url` and `rendered` exactly as returned; never hand-compose a task URL.
 - Time stated by hand (`{kind:"work_entry"}`, `docs guide:work-time`) is the person's: write it only when they ask, never to log your own time (the hooks and runs measure it); in a task-bound checkout `vitrinka me time start` times the bound task with no argument.
@@ -44,14 +44,15 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 
 ## work handoff
 
-- End a bound task's work with ONE `hand_back {id, summary, …}` (CLI `vitrinka task handback [id] [-] --flags`, `-` reads the body from stdin); never a chat-only next-steps list.
+- Hand back only on a task the user gave you (an id or URL in the prompt, the `vt-<id>` checkout they started) or an epic; other work leaves its record in the PR and the reply, and you never create a task to hand back on.
+- End that task's work with ONE `hand_back {id, summary, …}` (CLI `vitrinka task handback [id] [-] --flags`, `-` reads the body from stdin); never a chat-only next-steps list.
 - Print `rendered` verbatim, unfenced: same lines, order and urls, nothing added; a missing line is a field you forgot, so call again.
 - `next` holds only what the human must do; build what you can do before the hand-back; a remainder that outgrew the context says so in `buildOn`.
-- `next` items land as steps (`kind` step · human · date · action, `who`, `at`, optional `when`); `task: true` files a child instead.
+- `next` items land as steps (`kind` step · human · date · action, `who`, `at`, optional `when`); `task: true` files a child, only when the user asked for that task.
 - Every human gate carries `ask` (≤ 90 characters, verb first, no ids, paths or links) and `why`.
 - A gate that closes on an observable fact is `kind: human` with `when` in the todo grammar (`pr 12 merged`, `deployed prod`); only human and date gates tick by `when`.
 - Work that only starts at that moment is a step or `kind: action` with the same `when`: due, never done.
-- `omitted` with `decide: true` becomes a `human` gate `Decide: …` (unattended runs only); other omissions become children, except with `run` passed: they stay in the run and mint no child.
+- `omitted` carries only `decide: true` items, each a `human` gate `Decide: …` (unattended runs only); the door files any other omission as a child (with `run` passed it stays in the run), so name work left out in `summary` instead.
 - `done` lists what shipped; write `summary` for the team: what changed for the product, not the diff.
 - `surfaces`, `buildOn`, `branch`, `worktree`, `prerequisites`, `readFirst` become the next pickup's rows; a non-empty `prerequisites` marks the parent epic `waiting`.
 - `refs` attach a pr or board; `sessionId` ends the live run.
@@ -68,13 +69,11 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 
 ## work spot <what>
 
-- Fix a real defect found en route in this change, even outside scope; spot only what you will not do here (a follow-up, a large or risky fix the user has seen, a call a human owns in an unattended run).
-- File the moment the thought appears; never batch spots for the hand-back, never park them in a comment, an intake draft or the chat.
+- Spot only on the user's ask to file something, or to promote a step with `fromStep`; a 'later' or out-of-scope thought is work to do now (Every mode), never a task.
 - Read the children first (`get {kind: "task", id: "<workspace>/<id>", include: ["children"]}`); a match by meaning gets a comment, never a second child.
-- File through `spot {project, title, …}` (CLI `vitrinka task spot "<title>"`, parent defaults to the checkout's `vt-<id>`); body = what, where (file, route, screen), why it is out of scope.
+- File through `spot {project, title, …}` (CLI `vitrinka task spot "<title>"`, parent defaults to the checkout's `vt-<id>`); body = what, where (file, route, screen), why it waits.
 - No bound task: omit `parentId`, the door files under the rolling `Found during implementation` epic; never file at the top level by hand.
-- `bug` (default) for a defect that exists today; `task` for a follow-up needing its own session, PR or QA record.
+- `bug` (default) for a defect that exists today; `task` for a follow-up.
 - A step that outgrew the checklist: `fromStep` (item id or exact name) moves it.
 - `production: true` when a user could hit it on the deployed product; `refs` (board, session, PR) whenever you hold the evidence.
-- An item that stops THIS task: spot it AND `create {kind: "task_link", id, toTaskId, rel: "blocks"}`.
 - Print the child as `[<key>](<url>)`, one line, and continue.

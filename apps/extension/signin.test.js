@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { accountState, appLabel, approvalUrl, deviceFlow } from "./signin.js";
+import { accountState, appLabel, approvalUrl, deviceFlow, qrUrl } from "./signin.js";
 
 // A scripted server: the start answer, then one claim answer per poll.
 function server({ start = {}, claims = [], startStatus = 200 } = {}) {
@@ -92,4 +92,16 @@ test("the sign-in is labelled by browser and platform", () => {
   expect(appLabel(mac)).toBe("Chrome extension on macOS");
   expect(appLabel(mac + " Edg/131.0.0.0")).toBe("Edge extension on macOS");
   expect(appLabel(mac, true)).toBe("Brave extension on macOS");
+});
+
+// A path from the server is joined to the configured origin and must stay on
+// it: "@evil.example/x" or "//evil.example/x" would otherwise read as another
+// host once parsed, so either falls back to the origin's own page (vt-3357).
+test("a verify or QR path that would leave the configured origin is never used", async () => {
+  for (const path of ["@evil.example/cli-auth", "//evil.example/cli-auth", "evil.example", ".evil.example/x"]) {
+    expect(approvalUrl("https://a.example", { verify_path: path })).toBe("https://a.example/cli-auth");
+    expect(qrUrl("https://a.example", { qr_path: path })).toBe("");
+  }
+  expect(qrUrl("https://a.example", { qr_path: "/cli-auth/qr?code=X" })).toBe("https://a.example/cli-auth/qr?code=X");
+  expect(qrUrl("https://a.example", {})).toBe("");
 });

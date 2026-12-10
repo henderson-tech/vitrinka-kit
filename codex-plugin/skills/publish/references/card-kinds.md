@@ -27,9 +27,9 @@ board card, nested inside a fractal `doc`, and full-screen at its solo
   aggregates. Humans edit cells in place; compose canonical keyed rows, never
   positional arrays.
 - **`diagram`** — semantics only, server layout; the quality loop and import
-  paths are `references/diagram.md`.
+  paths are the artifact skill's `references/diagram.md`.
 - **`page`** — markdown truth; the round-trip vocabulary is
-  `references/pages.md`.
+  the artifact skill's `references/pages.md`.
 - **`mockup`** — frames of primitive trees, the cheap UI sketch; direct
   drag/resize editing on the board.
 - **`doc`** — the fractal composite: `{title?, elements:[…]}` of the kinds
@@ -90,5 +90,5 @@ board card, nested inside a fractal `doc`, and full-screen at its solo
   coordinates — `docs {topic:"board:composing"}`.
 - On payload errors, follow the `see` pointer for the reported `index`.
 - Kinds with a whole workflow of their own: `diagram` and `page` →
-  `references/diagram.md` and `references/pages.md` (quality loop, imports,
+  the artifact skill's `references/diagram.md` and `references/pages.md` (quality loop, imports,
   round-trip, deep links).
