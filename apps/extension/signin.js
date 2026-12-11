@@ -37,7 +37,7 @@ export async function deviceFlow({
     onCode({
       userCode: start.user_code,
       verifyUrl: approvalUrl(origin, start),
-      qrUrl: start.qr_path ? origin + start.qr_path : "",
+      qrUrl: qrUrl(origin, start),
     });
   }
   const interval = Math.max(2, Number(start.interval) || 2) * 1000;
@@ -65,12 +65,32 @@ export async function deviceFlow({
 }
 
 // The page the person approves on: the server's absolute verify_url when it
-// knows its own base, else the configured origin + verify_path. Only an http(s)
-// URL is opened — anything else falls back to the origin's own page.
+// knows its own public base (it may differ from an internal base this browser
+// was given, and it is the server that mints the credential), else the
+// configured origin + verify_path, held to that origin. Only an http(s) URL is
+// opened; anything else falls back to the origin's own page.
 export function approvalUrl(origin, start) {
   const abs = start && start.verify_url;
   if (abs && /^https?:\/\//i.test(abs)) return abs;
-  return origin + ((start && start.verify_path) || "/cli-auth");
+  return onOrigin(origin, start && start.verify_path) || origin + "/cli-auth";
+}
+
+// The QR image of the approval page, on the configured origin or none.
+export function qrUrl(origin, start) {
+  return onOrigin(origin, start && start.qr_path);
+}
+
+// origin + a server path, only when the joined URL still parses to that
+// origin: "@host/x" or "//host/x" would otherwise send the person to another
+// host. "" for anything else.
+function onOrigin(origin, path) {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) return "";
+  try {
+    const url = new URL(origin + path);
+    return url.origin === origin ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 // What the stored credential is, for the options page and the HUD:

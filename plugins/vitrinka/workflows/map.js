@@ -1321,7 +1321,7 @@ const terrain = await run.agent(withPreamble(
   (scope === 'idea' ? `Idea requirements:\n${requirements}\n\n` : '') +
   `Produce: the route inventory (deduplicated, every entry with a file), the journeys, the extend points (where the idea/pass should build on what exists), the duplication risks (an existing thing the idea would re-implement), and the open questions a brainstorm must settle.\n` +
   (push
-    ? `Then push it as a vitrinka artifact page titled "Terrain — ${scope === 'idea' ? (requirements.slice(0, 60) || 'idea') : 'app'}" following the vitrinka publish skill in mode "artifact standalone" (Skill tool: vitrinka:publish)${task ? `, attached to task ${task}` : ''}${project ? `, project ${project}` : ''}; the page holds the same content as readable sections with file references. Return the server-returned artifact url as terrainUrl and its board as boardUrl.`
+    ? `Then push it as a vitrinka artifact page titled "Terrain — ${scope === 'idea' ? (requirements.slice(0, 60) || 'idea') : 'app'}" following the vitrinka artifact skill in mode "standalone" (Skill tool: vitrinka:artifact)${task ? `, attached to task ${task}` : ''}${project ? `, project ${project}` : ''}; the page holds the same content as readable sections with file references. Return the server-returned artifact url as terrainUrl and its board as boardUrl.`
     : 'Do not push anything; return the terrain only.')
 ), { label: 'terrain', phase: 'Synthesize', schema: TERRAIN_SCHEMA })
 

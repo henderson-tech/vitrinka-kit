@@ -51,7 +51,7 @@ remote or relative src is replaced.
   **UI with real controls** (forms, tabs, dialogs, tables) → hand-rolled on
   Tailwind utilities (kit-1/kit-2 are retired).
 - **API documentation** → the `api` CARD (whole OpenAPI JSON as
-  `payload.spec` — `card-kinds.md`); `apiref-1.mjs` directly only inside a
+  `payload.spec` — the publish skill's `references/card-kinds.md`); `apiref-1.mjs` directly only inside a
   larger artifact page.
 - tw4 (`body` + `runtime:"tw4"`) artifacts are static markup — no `<script>`
   runs. Anything needing the libraries above ships as a full `html` document
