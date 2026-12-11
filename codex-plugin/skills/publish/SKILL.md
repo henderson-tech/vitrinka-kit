@@ -1,13 +1,13 @@
 ---
 name: publish
-description: "Use to put work on vitrinka: screenshots, journeys and walkthroughs of UI, or a document, page, diagram or docs board."
+description: "Use to put UI work on vitrinka: screenshot sessions, journey maps, client walkthroughs and organized boards. Authoring a document, page, diagram or docs board is artifact."
 metadata:
   vitrinka-contract: "2026-09-15"
 ---
 
 # publish
 
-Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact [standalone|page|diagram|docs|review]` authors.
+Modes: `publish [session|journey|walkthrough|board]`. Everything captured lands here; everything authored (a document, a page, a diagram, a docs board, a client review) is the `artifact` skill.
 
 ## Pick the mode
 
@@ -18,17 +18,12 @@ Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact
 - `board`: a deliberately organized board or testing-journey suite; read `references/board.md`.
 - Ambiguous capture: UI work in progress is `session`; named steps or paths are `journey`.
 - Escalate `session` to `journey` the moment branching shows up: same set, same board slug.
-- `artifact standalone`: a self-contained interactive page (report, analysis, review, dashboard, showcase); read `references/standalone.md`.
-- `artifact page`: a markdown document card on a board, repo-file-backable; read `references/pages.md`.
-- `artifact diagram`: ONE architecture diagram card, laid out by the server, refreshable from repo truth; read `references/diagram.md`.
-- `artifact docs`: a repo's living documentation board (diagrams, pages, deep links); read `references/docs.md`.
-- `artifact review`: tasks a client answers by link: `create {kind:"review"}` with `items`, then `kind:"review_release"`.
-- Card kinds and doctrine: `references/card-kinds.md`; runtime shelf: `references/runtime.md`; wire fields: `references/wire-fields.md`.
+- Card kinds and doctrine: `references/card-kinds.md`; wire fields: `references/wire-fields.md`.
 
 ## Delegate composition
 
 - Keep capture in this session: `--src`, `--state` and `--action` depend on the code you just wrote.
-- Dispatch compose-shaped work (structure pass, steps sections, summary card, walkthrough narrative, board suites, standalone doc.json, docs-board narrative) to Agent `subagent_type: "vitrinka:vitrinka-publisher"` in the background, `model` and `effort` set on the call.
+- Dispatch compose-shaped work (structure pass, steps sections, summary card, walkthrough narrative, board suites) to Agent `subagent_type: "vitrinka:vitrinka-publisher"` in the background, `model` and `effort` set on the call.
 - Run the initial import yourself so the URL exists at once: `vitrinka board create` (`--journey` for a tree); it is idempotent.
 - A capture push already lands on the `<project>-<branch>-<key>` board and prints its URL; import only for a custom `--slug`/`--title`.
 - A board about one PR names it: `--pr <owner/repo#n>` on the import, else `meta.pr` in the brief.
@@ -41,22 +36,20 @@ Modes: `publish [session|journey|walkthrough|board]` captures; `publish artifact
 ## Every mode
 
 - Hand back the server-returned `url` (it carries `/w/<workspace>`); never hand-compose `{base}/boards/<slug>`.
-- A standalone artifact hands back the `/a/<id>` URL `vitrinka board push` prints; there is no set page.
 - Slug = set-key: re-importing the same set updates the same board.
-- Look up every element shape in `docs` (alias `artifact_docs`; CLI `vitrinka docs <topic>`), never recall it; legacy shapes and retired kind names are rejected.
+- Read each element shape in `docs` (alias `artifact_docs`; CLI `vitrinka docs <topic>`), never recall; `docs domains` picks kinds; retired shapes are rejected.
 - `get_templates` first; never invent card shapes.
 - A renderer failure keeps its semantic source and is reported as a defect, never replaced by a raster or base64 figure or a hand-grown rectangle.
 - Edit an element by reference: `read_element {id}` (outline, revision, JSON Pointer paths; `{id, paths:[...]}` for values), then `edit_element {id, revision, edits:[{op, path, value}]}` (`replace`, `add` with `-` appending, `remove` without value).
 - Edits apply in order; indexes hold only for the revision read; keep outline pagination on one revision.
 - A 409 on an edit means re-read the affected content and reconcile, never blindly retry.
-- Edit a pushed card through a file, never retype it: `vitrinka board cards get <board> <id> --field src --out f`, edit, `vitrinka board cards patch <board> <id> --set-file src=f --expect-revision <rev>`; artifact markup is `--set-file html=<file>`.
 - Write plain URLs, `[label](url)` or task keys (`vt-12`) in prose; `payload.inlineRefs` is server-owned, never authored.
 - A board that belongs to a task in context: `add_task_ref {id, kind:"board", ref:"<slug>"}` once, no `cardId`.
-- Share an element: `share_board {board, cardId}` or `vitrinka board share <board> --card <id>` grants the whole board, so never mint one on a board carrying drafts or private cards; `scope:"document"` (`--document`) confines the link to that doc card, and `audience` (`--audience`) serves only that audience's blocks.
+- Share a board: `share_board {board}` or `vitrinka board share <board>` (`cardId`, `--card` opens on one element) grants the whole board, so never mint one on a board carrying drafts or private cards.
 - Hand a share URL over as `[<title>](<url>)`, exactly as minted.
 - Auth is `vitrinka auth login` (`VITRINKA_TOKEN` or the OS keyring; self-hosted sets `VITRINKA_URL`); never print the token.
 - Never run `vitrinka update` unprompted or repeat the offer.
-- After a board wrap-up (docs board included) arm the listener yourself per the `listen` skill, announce `⏳ listening — annotate away` and end the turn; a subagent never arms the parent's monitor; a standalone artifact has nothing to listen to.
+- After a board wrap-up arm the listener yourself per the `listen` skill, announce `⏳ listening — annotate away` and end the turn; a subagent never arms the parent's monitor.
 - On a bound task finish with `work handoff`.
 
 ## Capture

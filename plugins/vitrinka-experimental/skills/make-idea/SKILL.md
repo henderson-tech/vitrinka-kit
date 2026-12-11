@@ -53,8 +53,8 @@ draft until that run — or the human — marks it ready; nothing here merges.
   `run.web` says (`auto` | `devbox` | `local`; `auto` takes the branch's
   devbox when one resolves, else local).
 - A red implementation gate is repaired once and otherwise reported in the
-  hand-back, never hidden; a broken route is a fact in its summary, an
-  off-scope defect a spotted child.
+  hand-back, never hidden; a broken route and an off-scope defect are facts in
+  its summary, never a filed child.
 - An interrupted run resumes with `resumeFromRunId` in the SAME session;
   a fresh session relaunches step 3 from the committed brief.
 - A brief that already exists skips to step 3; `vitrinka:map` alone

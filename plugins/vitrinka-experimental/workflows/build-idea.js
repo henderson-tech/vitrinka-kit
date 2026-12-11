@@ -795,7 +795,7 @@ const built = impl.filter(Boolean)
 const left = built.flatMap(r => r.left.map(l => ({ slice: r.slice, ...l })))
 const offScope = left.filter(l => /off-scope/i.test(l.why || ''))
 const todo = left.filter(l => !/off-scope/i.test(l.why || ''))
-log(`build-idea: ${built.length} slices built, ${todo.length} items left, ${offScope.length} off-scope defects spotted`)
+log(`build-idea: ${built.length} slices built, ${todo.length} items left, ${offScope.length} off-scope defects found`)
 
 if (todo.length) {
   const sweep = await agent(withRunTargetPreamble(
@@ -859,7 +859,7 @@ const handback = await agent(withRunTargetPreamble(
     pr: pr && pr.pr,
     draft: true,
   }) +
-  `\nThe hand-back names the running app url, the parked state (which route the journey ended on) and what to poke at (the routes and the journey). Broken routes are facts in the summary, not children. Off-scope defects (${offScope.length}) become spotted children. \`next\` holds exactly two steps for the human: look at the feature, then run /vitrinka-experimental:test to choose the device pass. Never mark the PR ready. Return the rendered hand-back block verbatim.`
+  `\nThe hand-back names the running app url, the parked state (which route the journey ended on) and what to poke at (the routes and the journey). Broken routes and the off-scope defects (${offScope.length}) are facts in the summary, never children: file no task. \`next\` holds exactly two steps for the human: look at the feature, then run /vitrinka-experimental:test to choose the device pass. Never mark the PR ready. Return the rendered hand-back block verbatim.`
 ), { label: 'handback', phase: 'Ship' })
 
 return {

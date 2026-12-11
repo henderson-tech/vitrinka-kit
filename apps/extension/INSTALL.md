@@ -40,18 +40,24 @@ Everything records the same way; only in-place updating needs the CLI.
 ## 2. Connect it to vitrinka
 
 Nothing to do, usually: on first load the extension asks the CLI for this
-machine's base URL, workspace and token and fills them in. You need the options
-page only to override them:
+machine's base URL and fills it in. Otherwise open the options page
+(right-click the extension icon → **Options**, or the ⚙ link in the popup):
 
-1. Right-click the extension icon → **Options** (or the ⚙ link in the popup).
-2. **Base URL**: `https://app.vitrinka.ai`, or your own instance's origin.
-3. **Workspace**: the slug of the workspace to record into. A personal token
-   acts in EVERY workspace you belong to, so without this the server refuses
-   with `workspace_required` the moment you belong to more than one — the
-   popup says so in as many words rather than blaming your domain rules.
-4. **Token**: a `vkp_` personal access token — mint one in vitrinka under
-   Settings → tokens, or hit **Fill from the vitrinka CLI** to re-take the one
-   `vitrinka login` saved, workspace included. Then **Save & test**.
+1. **Base URL**: `https://app.vitrinka.ai`, or your own instance's origin.
+2. Pick one way in. Both show a code: approve it on the page they open in a
+   tab where you are signed in to vitrinka, or scan the QR with a phone that
+   is signed in.
+   - **Link this browser** gives it a recorder token that can only create
+     sessions in the one workspace you pick at approval, nothing else.
+   - **Sign in as you** gives it your own sign-in, so it records into every
+     workspace you belong to and what it records reads as you.
+3. **Advanced — pin a workspace**: only for a sign-in that belongs to several
+   workspaces. Left blank, each recording resolves its workspace from the
+   tab's host; a recorder link is already pinned. **Save & test** checks it.
+
+**Fill from the vitrinka CLI** re-takes the base URL, workspace and token that
+`vitrinka login` saved on this machine. **Sign out** forgets the credential on
+this browser only; revoke the token itself under vitrinka Settings → tokens.
 
 ## 3. Record a journey
 
@@ -130,9 +136,9 @@ CLI-managed one are *different extensions* to Chrome. Migrate once:
 3. Load `~/.config/vitrinka/extension` as above.
 4. **Remove the old card** in `chrome://extensions` — otherwise both copies
    answer `Alt+Shift+…` and both try to record.
-5. Re-check the options page: the new install seeds base URL, workspace and
-   token from the CLI, but anything you had pasted by hand into the old copy
-   does not carry over (different id, different storage).
+5. Re-check the options page: the new install seeds the base URL from the
+   CLI, but a link or sign-in made in the old copy does not carry over
+   (different id, different storage): link or sign in again.
 
 ## Notes & quirks
 
