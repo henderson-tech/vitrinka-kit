@@ -101,8 +101,7 @@ Two things to know before touching any of it:
   `vitrinka:hello` / `command` / `ack` events a page recorder speaks), both
   pinned in `vendor/vitrinka-hud.pin.json` and written only by
   `go run ./tools/vendor-hud` (bump: edit the pin's `version`, run it, commit
-  the pin and the bundles; `-check` in CI, `TestVendoredBundlesMatchPin`
-  offline). The extension adds only its chrome side: `content.js` claims a
+  the pin and the bundles; `-check` in CI). The extension adds only its chrome side: `content.js` claims a
   captured document under the recording's `generation` (or yields to a page
   recorder that holds it), `one.js` is the endpoint registered in every other
   http(s) tab while it records, and `background.js` owns the Start probe, the

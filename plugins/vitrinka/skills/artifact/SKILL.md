@@ -19,22 +19,36 @@ Modes: `artifact [standalone|page|diagram|docs|review]`. Everything authored lan
 - A document to share goes `standalone`; prose beside other cards or mirroring a repo file goes `page`; "how does X fit together" goes `diagram`; "document this repo" goes `docs`.
 - The runtime shelf for a hand-composed `index.html`: `references/runtime.md`.
 
+## Ask when the request does not say what the document is
+
+- The reading is clear when the request names it (a status, release notes, a guide, a decision record), when a task or board in context fixes it, or when the material is one thing (a change set, a meeting, a benchmark): compose, never ask.
+- Otherwise ask ONCE, before the first block and before any delegation, in one batch through the host's question tool (`AskUserQuestion`; in a T3 Code thread its question tool): never as a line of prose, never one question a turn.
+- Every question arrives with its answers: the options are candidates read from the request, the repo and the project, the best fit first and marked recommended; the person's own wording stays open. Never a blank "what would you like?".
+- Ask only what is still open, four questions at most:
+  - **What it is**: the two to four rows of the composing guide's readings table that fit the material, each labelled in the reader's words ("A how-to guide", "An announcement", "A status report"); the description says what the reader gets and the page it brings, the page being the one the project's theme sets for that `type` (`get {kind: "document_theme", project}`). Where the tool shows a preview, each option's is its first screen in outline: the hero, then the block it opens on.
+  - **What it is about**: subjects found in the repo and the project, each by its real name (the last release, a change set, a page under `docs/`, the task in context); never "the project".
+  - **Who reads it**: `public`, `technical` or `internal`; it sets `audience` and the voice.
+  - **Where it lives**, only when the surface is open: its own address, a page on a board, a docs board.
+- A request for several documents is asked once for all of them: "what it is" takes several picks.
+- An answer is the pick: say the `type`, `direction` and `typeset` it set in one line, then compose; never ask again for that document.
+- No question tool, or running as a subagent: pick the best fit, compose, and name the pick and its two nearest alternatives in the hand-back.
+
 ## Compose the page before filling it
 
 - How a page is composed: `docs {topic: "guide:composing-documents"}` (CLI `vitrinka docs guide:composing-documents`); read it before the first block of any document.
 - Write the reader's one takeaway as a sentence first; it becomes the title or the `verdict`.
 - Set `type`, `direction` and `typeset` on every document, each picked for the reading; never leave them out and never pick by habit.
 - `type` is what the document is: `documentation`, `status_meeting`, `report`, `decision_record` or `release_notes`; it brings the project's theme and the template `document-<type>` (`get_templates {name}`).
-- `direction` is the design: `release` for something shipped, `status` for a steering report, `dossier` for an audit or a decision, `terminal` for a benchmark, `gallery` for screens, `editorial` for a written report.
+- `direction` is the design: `press` for an announcement or a case study, `guide` for a how-to or documentation, `release` for release notes, `status` for a steering report, `dossier` for an audit or a decision, `terminal` for a benchmark, `gallery` for screens, `editorial` for a written report.
+- `press` is an article (`intro` as the standfirst, the document's `cover`, one `quote`); `guide` is chapters a reader jumps to, with `steps`, `code` `tabs` and closing `tiles`: the composing guide has both.
 - `typeset` is the voice: `gallery` for release notes and showcases, `editorial` for reports and decision logs, `swiss` for specifications, `bookish` for long reads, `hyperlegible`, `house`.
-- Two documents of different kinds that come out looking alike were both picked by habit; `terminal` and `dossier` are designs for a benchmark and an audit, never the neutral choice.
+- `terminal` and `dossier` are designs for a benchmark and an audit, never the neutral choice.
 - The hero is the document's own fields (`kicker`, `title`, `accent`, `intro`, up to four `chips`), never a first section.
 - Open on the result (a `stat` row, the `verdict`, the `callout` asking a decision, one `gallery`), never on a section named Introduction, Context or Overview.
 - A section's `title` states its claim as a sentence; a section has one lead block and three sentences of prose at most; seven sections at most, more is a page under `pages/`.
 - Pick each block by the content's shape, from the library: `docs {family: "element", domain}` over `report`, `meeting`, `pm`, `data`, `content`, then that domain's guide (`guide:documents-report`, `guide:documents-meeting`, `guide:documents-pm`, `guide:documents-data`, `guide:documents-content`); every kind's page opens with USE WHEN and NOT WHEN.
-- A number that is the point is a block (`stat`, `kpi`, `chart` with `viz: "compare"`, `gauge`, `slope`, `treemap`, `meter`), never a clause in a sentence.
+- A number that is the point is a block (`stat`, `kpi`, a `chart`, `meter`), never a clause in a sentence.
 - Several screens of one thing are ONE `gallery` (bento for three to six with one `span: "large"`), never a stack of figures.
-- The same lead block three sections running reads as a formatted file: break a run of section, prose, table first.
 - A tone is stated meaning (`good`, `warn`, `bad`), never inferred from a sign.
 - Tag what only some readers need with `audience` (`public`, `technical`, `internal`); one document serves the client and the team.
 - Read `render.png` after the push and judge the first screen as a page: the title, the takeaway and one strong block stand on it.
@@ -51,6 +65,7 @@ Modes: `artifact [standalone|page|diagram|docs|review]`. Everything authored lan
 - In a bound checkout the theme and the workspace DESIGN are on disk, read-only and kept in step by the session hook: `.vitrinka/settings/project/DOCUMENT.md`, `.vitrinka/settings/workspace/DESIGN.md`; read them there, never edit them.
 - Change one with `vitrinka settings put <kind> <file>` (`--check` validates only) or `update {kind: "settings_file", file: "<kind>"}`; a refusal answers the validator's finding and the corrected call; the contract is `docs {topic: "guide:settings-files"}`.
 - A set of pages read together is a space: pages of a docs board; `create {kind: "space_version"}` names a moment of it.
+- A document keeps every version of its text (each push, each editing sitting): `list` · `get` · `update {kind: "artifact_version", id}` by its card id or URL; the contract is `docs {topic: "board:doc"}`.
 
 ## Every surface
 
@@ -65,7 +80,7 @@ Modes: `artifact [standalone|page|diagram|docs|review]`. Everything authored lan
 - The link goes in the final summary as `[<title>](<url>)`, exactly as returned.
 - A board link grants the whole board: never mint one where drafts or private cards sit beside the document; `scope: "document"` confines it to the doc card.
 - A document that belongs to a task in context: `add_task_ref {id, kind: "board", ref: "<slug>"}` once, no `cardId`.
-- Compose-heavy authoring (a standalone `doc.json`, a docs-board narrative) may run in Agent `subagent_type: "vitrinka:vitrinka-publisher"`, briefed with this skill's base directory, the surface's reference and the takeaway sentence; no Agent tool (Codex): work inline and say so.
+- Compose-heavy authoring (a standalone `doc.json`, a docs-board narrative) may run in Agent `subagent_type: "vitrinka:vitrinka-publisher"`, briefed with this skill's base directory, the surface's reference, the takeaway sentence and the reading picked for it; no Agent tool (Codex): work inline and say so.
 - Apply each `writebacks` item the publisher returns: validate `ref` as a safe repo-relative path in the active worktree, replace it with the complete `md`, commit and push it, then `refresh {card, source, rev}`.
 - Never drive a browser to check a render: the push's own `render.png` saw the page; where none came back, say so.
 - After a docs board wrap-up arm the listener per the `listen` skill; a standalone artifact has nothing to listen to.
