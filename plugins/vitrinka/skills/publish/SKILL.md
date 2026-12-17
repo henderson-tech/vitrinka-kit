@@ -7,6 +7,10 @@ metadata:
 
 # publish
 
+For “publish the manual” or “update the documentation for this release”,
+use the `artifact` skill and its standalone documentation flow. Capture a
+journey here only when the deliverable is the UI walkthrough itself.
+
 Modes: `publish [session|journey|walkthrough|board]`. Everything captured lands here; everything authored (a document, a page, a diagram, a docs board, a client review) is the `artifact` skill.
 
 ## Pick the mode
