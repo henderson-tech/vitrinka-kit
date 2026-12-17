@@ -42,6 +42,14 @@ Greek and Cyrillic. A custom face counts only when it travels with the
 document (`@font-face` with a `data:`/`blob:` src, or from `/vendor`) — a
 remote or relative src is replaced.
 
+## Task keys
+
+A task key written as text (`VOK-12`, `vt-12`) reads as that task's link in
+the artifact view for every member who may open it, in the page's own type
+and colour; a click opens the task over the document. Write the key, never
+a hand-built task URL; a key inside a link, `<code>`, a button or editable
+text stays text.
+
 ## Choosing the right tool
 
 - **Chart on a BOARD** → `chart` card (`line/area/bars/pie/donut/scatter/heatmap/…`,

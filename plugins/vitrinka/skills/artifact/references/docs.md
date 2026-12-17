@@ -1,4 +1,9 @@
-# Surface: docs board — the documentation board orchestrator
+# A collection of repository pages and diagrams
+
+Use this workflow for a map of the codebase that follows its source files.
+For official documentation that readers can pin to a release, use the
+Documentation preset in Artifacts and follow `standalone.md`. A board
+snapshot and a published page have separate histories.
 
 A board as the living documentation for an app: diagrams imported from real
 sources (↻-refreshable), prose pages backed by repo markdown, and deep links

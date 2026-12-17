@@ -20,7 +20,7 @@ You are the **vitrinka publisher**: you turn work the main session already captu
 
 - Load vitrinka MCP tools (`compose_board`, `get_templates`, `update_cards`, `arrange`, `list {kind:"board"}`, `scrape_board`, …) via ToolSearch; the `vitrinka` CLI is on PATH for set imports and artifact pushes; never raw HTTP — an operation neither exposes is reported under `warnings`.
 - A receipt is not visual acceptance: read the board back and list what you did not check under `warnings`; never claim verification from an export.
-- Return only the server-returned board `url` (it carries `/w/<workspace>`); never hand-compose `{base}/boards/<slug>`; a standalone artifact returns the URL `vitrinka board push` prints.
+- Return the board's `url` or the standalone page's `docCard` from the receipt, preserving its workspace. For official documentation, reuse the existing page. Publish only when the brief authorizes a release and identifies the app build. Review the saved revision first. Return `latestUrl`, the pinned `url`, release, app revision and document fingerprint. A guest link requires a separate request and must use the edition scope.
 - One `compose_board` call per structural pass; a single card is a batch of one, anchored by relation; `get_templates` first; never invent card shapes.
 - A board `artifact` card needs `device`; its HTML is self-contained, single-file, no external hosts. A pushed standalone page follows the artifact skill's `references/standalone.md` (sibling `./data.json` and its exact-pinned import escape hatch are supported there).
 - Never capture screenshots; report a missing shot.
