@@ -202,7 +202,10 @@ export function RecorderHud({
 
   const clear = inset.bottom - M;
   /** How far an open keyboard has a dock on a bottom spot raised; `lift` below, as a number. */
-  const liftNow = () => (hold ? 0 : Math.min(0, clear - keyboardInset - (Keyboard.metrics()?.height ?? 0)));
+  const liftNow = () => {
+    const keyboardHeight = Keyboard.metrics()?.height ?? 0;
+    return hold || keyboardHeight === 0 ? 0 : Math.min(0, clear - keyboardInset - keyboardHeight);
+  };
   /** `from` is where the dock is SEEN. */
   const moveTo = (next: Place, from?: Rect) => {
     const view = { w: win.width, h: win.height };
