@@ -613,6 +613,11 @@ async function drainPending(limit = 5): Promise<boolean> {
       await settle(item);
       continue;
     }
+    // Uploaded already: the app was killed before the entry left the list.
+    if (getBuffer().some((ev) => ev.kind === 'shot' && ev.seq === item.seq)) {
+      await settle(item);
+      continue;
+    }
     try {
       const up = await uploadShot(rec.sessionId, item.seq, item.fileUri);
       // The pointer event joins the buffer only now, keeping its original

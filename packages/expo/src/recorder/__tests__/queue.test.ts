@@ -373,6 +373,17 @@ describe('pending shots', () => {
     expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 
+  it('does not send again a shot whose event is already on its way', async () => {
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    // Killed after the event was stored and before the entry left the list.
+    queue.pushRawEvent({ ...shot, kind: 'shot', blobKey: 'blob-1', payload: {} });
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    await queue.flush();
+    expect(transport.shotSeqs).toEqual([]);
+    expect((transport.eventBatches.flat() as queue.RecorderEvent[]).map((e) => e.seq)).toEqual([1]);
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
+  });
+
   it('forgets a pending shot before its file goes, so an app killed in between is not left waiting for it', async () => {
     let listed = -1;
     configureRecorderPlatform({
