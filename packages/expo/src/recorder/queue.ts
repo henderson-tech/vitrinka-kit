@@ -849,6 +849,6 @@ export function __dropCachesForTests(): void {
 }
 
 /** Move a tmpfile into durable storage so it survives cache purges. */
-export async function persistShotFile(tmpUri: string, seq: number): Promise<string> {
-  return requirePlatform().files.keep(tmpUri, `pend-${seq}.jpg`);
+export async function persistShotFile(tmpUri: string, sessionId: string, seq: number): Promise<string> {
+  return requirePlatform().files.keep(tmpUri, `pend-${encodeURIComponent(sessionId)}-${seq}.jpg`);
 }

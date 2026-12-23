@@ -204,7 +204,7 @@ async function commitHeldShot(
     discardTmp(tmpUri);
   } catch (e) {
     console.warn('vitrinka: annotate shot upload failed — queued for retry', e);
-    const fileUri = await persistShotFile(tmpUri, seq);
+    const fileUri = await persistShotFile(tmpUri, origin, seq);
     await queuePendingShot({
       seq,
       ts,
@@ -266,7 +266,7 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
       // Not lost: the JPEG rides the disk-backed pending queue and retries
       // ahead of the next flushes, keeping its allocated seq.
       console.warn('vitrinka: shot upload failed — queued for retry', e);
-      const fileUri = await persistShotFile(tmpUri, seq);
+      const fileUri = await persistShotFile(tmpUri, origin, seq);
       // Still bound to `origin`: the pending drain drops items whose session
       // is gone, which is the correct outcome for a keyframe that outlived it.
       await queuePendingShot({

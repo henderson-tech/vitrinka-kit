@@ -274,7 +274,8 @@ describe('a host-configured server', () => {
     server.status = 401;
     core.recordTouch({ x: 1, y: 2 });
     await settle();
-    expect(kept).toEqual(['pend-3.jpg']);
+    // Named for its session: seqs start over in the next one, whose frame a late clean-up must not hit.
+    expect(kept).toEqual(['pend-s1-3.jpg']);
     expect(core.recorderStatus()).toMatchObject({ recording: true, dead: false, queued: 3, health: 'offline' });
     await expect(core.stopSession()).rejects.toThrow(/3 item\(s\) kept/);
     expect(core.recorderStatus()).toMatchObject({ recording: true, paused: true, queued: 3 });
