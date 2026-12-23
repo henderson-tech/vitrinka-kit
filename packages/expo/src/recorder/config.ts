@@ -50,9 +50,19 @@ const OWN_BASES_KEPT = 64;
 
 function activate(next: ActiveConfig): void {
   active = { ...next, url: next.url.replace(/\/+$/, '') };
-  if (!active.url || ownBases.includes(active.url)) return;
-  ownBases.push(active.url);
-  if (ownBases.length > OWN_BASES_KEPT) ownBases.shift();
+  if (!active.url) return;
+  for (const base of new Set([active.url, normalized(active.url)])) {
+    if (!ownBases.includes(base)) ownBases.push(base);
+  }
+  while (ownBases.length > OWN_BASES_KEPT) ownBases.shift();
+}
+
+/** As a `Request` spells it: the host in lower case, no default port. A bare runtime has no `URL`. */
+function normalized(url: string): string {
+  const [, scheme = '', host = '', rest = ''] = /^(https?):\/\/([^/?#]*)(.*)$/i.exec(url) ?? [];
+  if (!scheme) return url;
+  const secure = scheme.toLowerCase() === 'https';
+  return `${secure ? 'https' : 'http'}://${host.toLowerCase().replace(secure ? /:443$/ : /:80$/, '')}${rest}`;
 }
 
 /**

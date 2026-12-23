@@ -234,6 +234,18 @@ describe('a host-configured server', () => {
     expect(net.map((e) => e.payload.url)).toEqual(['https://h.test/app/data', 'https://h.test.au/data']);
   });
 
+  it('knows its own requests by the address a Request makes of the configured one', async () => {
+    const { g, core, configure, events } = world();
+    configure();
+    core.configureRecorder({ url: 'https://H.test:443/api/x/tok-1' });
+    core.installRecorder();
+    await core.startSession();
+    await g.fetch('https://h.test/api/x/tok-1/api/v1/sessions/s1/shot?seq=1', { method: 'POST' });
+    await settle();
+    await core.stopSession();
+    expect(events().filter((e) => e.kind === 'net')).toEqual([]);
+  });
+
   it('a kept keyframe whose file is gone does not hold up the rest, or Stop', async () => {
     const { core, configure } = world();
     let answer: 'offline' | 'gone' = 'offline';
