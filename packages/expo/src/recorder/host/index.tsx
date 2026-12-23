@@ -68,6 +68,7 @@ export function RecorderPill({
   labels,
   onStop,
   topInset,
+  bottomInset,
 }: {
   labels: RecorderLabels;
   /**
@@ -77,11 +78,13 @@ export function RecorderPill({
   onStop: () => void | Promise<void>;
   /** Points from the window's top to keep clear, when more than the safe area (a header). */
   topInset?: number;
+  /** Points from the window's bottom to keep clear, when more than the safe area (a tab bar). */
+  bottomInset?: number;
 }) {
   return (
     <>
       <AnnotateOverlay labels={labels} topInset={topInset} />
-      <RecorderHud labels={labels} onStop={onStop} topInset={topInset} />
+      <RecorderHud labels={labels} onStop={onStop} topInset={topInset} bottomInset={bottomInset} />
     </>
   );
 }

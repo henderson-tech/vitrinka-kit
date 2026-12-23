@@ -34,7 +34,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardStickyView, useKeyboardAnimation } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getState, health, type RecorderHealthState } from '../queue';
@@ -45,6 +45,8 @@ import { Camera, Check, Pause, Pencil, Play, Scan, Square, X } from './icons';
 import type { RecorderLabels } from './labels';
 
 const INK = 'rgba(26,22,23,0.86)';
+/** A sheet is read and typed on, so nothing under it shows through. */
+const SHEET = '#1a1617';
 export const EDGE = 'rgba(255,255,255,0.12)';
 export const FG = '#f4efea';
 export const FG2 = 'rgba(244,239,234,0.66)';
@@ -108,12 +110,14 @@ export function RecorderHud({
   labels,
   onStop,
   topInset = 0,
+  bottomInset = 0,
   extras,
 }: {
   labels: RecorderLabels;
   /** The HUD waits for the promise, then folds if the recording is over. */
   onStop: () => void | Promise<void>;
   topInset?: number;
+  bottomInset?: number;
   extras?: (hud: { openMenu: () => void; closeSheet: () => void }) => HudExtras;
 }) {
   const [, setTick] = useState(0);
@@ -129,7 +133,12 @@ export function RecorderHud({
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const safe = { ...insets, top: Math.max(insets.top, topInset) };
-  const inset: Insets = { top: safe.top + M, right: safe.right + M, bottom: safe.bottom + M, left: safe.left + M };
+  const inset: Insets = {
+    top: safe.top + M,
+    right: safe.right + M,
+    bottom: Math.max(safe.bottom, bottomInset) + M,
+    left: safe.left + M,
+  };
 
   useEffect(() => subscribe(() => setTick((t) => t + 1)), []);
 
@@ -269,10 +278,22 @@ export function RecorderHud({
     setSheet(null);
   };
 
+  // On a bottom spot the dock rides the keyboard, or it could not be reached while the app is
+  // typed in. Its own sheet and the annotation's input ride there themselves.
+  const spot = untuck(place);
+  const rides = 'spot' in place && rowOf(spot) === 'b' && !hold;
+  const keyboard = useKeyboardAnimation();
+  const ride = useRef(new Animated.Value(rides ? 1 : 0)).current;
+  useEffect(() => ride.setValue(rides ? 1 : 0), [ride, rides]);
+  const lift = useMemo(
+    // The keyboard covers the home indicator, whose inset the dock already keeps clear.
+    () => Animated.multiply(ride, Animated.add(keyboard.height, Animated.multiply(keyboard.progress, safe.bottom))),
+    [keyboard.height, keyboard.progress, ride, safe.bottom],
+  );
+
   if (idle && !own?.idle) return null;
 
   const view = { w: win.width, h: win.height };
-  const spot = untuck(place);
   const dockStyle: ViewStyle =
     'tuck' in place
       ? { [place.tuck]: 0, top: rectOf(place, TAB, view, inset).y }
@@ -375,16 +396,18 @@ export function RecorderHud({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View
-        {...responder.panHandlers}
-        onLayout={(e) => {
-          const { x, y, width, height } = e.nativeEvent.layout;
-          layout.current = { x, y, w: width, h: height };
-          if ('spot' in place && (width !== size.w || height !== size.h)) setSize({ w: width, h: height });
-        }}
-        style={[styles.dock, dockStyle, { transform: translate.getTranslateTransform() }]}
-      >
-        {face}
+      <Animated.View style={[StyleSheet.absoluteFill, styles.lift, { transform: [{ translateY: lift }] }]} pointerEvents="box-none">
+        <Animated.View
+          {...responder.panHandlers}
+          onLayout={(e) => {
+            const { x, y, width, height } = e.nativeEvent.layout;
+            layout.current = { x, y, w: width, h: height };
+            if ('spot' in place && (width !== size.w || height !== size.h)) setSize({ w: width, h: height });
+          }}
+          style={[styles.dock, dockStyle, { transform: translate.getTranslateTransform() }]}
+        >
+          {face}
+        </Animated.View>
       </Animated.View>
       {own?.sheet || sheet ? (
         <KeyboardStickyView offset={{ closed: 0, opened: safe.bottom }} style={[styles.sheetDock, { paddingBottom: safe.bottom + 8 }]}>
@@ -543,7 +566,8 @@ function More() {
 }
 
 export const styles = StyleSheet.create({
-  dock: { position: 'absolute', zIndex: 9999, alignItems: 'center' },
+  lift: { zIndex: 9999 },
+  dock: { position: 'absolute', alignItems: 'center' },
   glass: {
     backgroundColor: INK,
     borderWidth: StyleSheet.hairlineWidth,
@@ -572,7 +596,7 @@ export const styles = StyleSheet.create({
   tabRight: { alignItems: 'flex-end' },
   tabLine: { width: 6, height: TAB.h, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: EDGE },
   sheetDock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 8, zIndex: 10000 },
-  sheet: { backgroundColor: INK, borderRadius: 18, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: EDGE, gap: 10 },
+  sheet: { backgroundColor: SHEET, borderRadius: 18, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: EDGE, gap: 10 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   titleBar: { width: 3, height: 11, borderRadius: 1, backgroundColor: REC },

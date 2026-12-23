@@ -132,6 +132,8 @@ async function start() {
   whenever the address or token changes, also mid-recording. Each call replaces
   the whole configuration, `sanitizeUrl` included. A 401 drops nothing: the
   recording and its queue wait for the address or token you configure next.
+- `topInset` and `bottomInset` on `RecorderPill` keep it clear of a header and a
+  tab bar. From a bottom spot it rises with the keyboard.
 - Call `recordRoute` on every navigation, recording or not, so a recording
   starts on the right route.
 - `expoRecorderPlatform()` captures the whole screen, native modals and form
