@@ -220,6 +220,20 @@ describe('a host-configured server', () => {
     expect(core.hasStoredRecording()).toBe(false);
   });
 
+  it("captures the app's own requests to the server's origin and to a longer host", async () => {
+    const { g, core, configure, events } = world();
+    configure();
+    core.configureRecorder({ url: 'https://h.test' });
+    core.installRecorder();
+    await core.startSession();
+    await g.fetch('https://h.test/app/data');
+    await g.fetch('https://h.test.au/data');
+    await settle();
+    await core.stopSession();
+    const net = events().filter((e) => e.kind === 'net') as unknown as { payload: { url: string } }[];
+    expect(net.map((e) => e.payload.url)).toEqual(['https://h.test/app/data', 'https://h.test.au/data']);
+  });
+
   it('a 401 drops nothing: queue, keyframe and recording wait for the next token', async () => {
     const { core, configure, sent, events, server, kept } = world();
     configure();

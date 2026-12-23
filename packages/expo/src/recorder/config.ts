@@ -80,9 +80,13 @@ export function recorderConfig(): Readonly<ActiveConfig> {
   return active;
 }
 
-/** Is `url` one of the recorder's own requests, to any address it has used? */
+/**
+ * Is `url` one of the recorder's own requests, to any address it has used? Only
+ * its API is: the app may have other business on the same origin, or on a host
+ * whose name merely begins the same.
+ */
 export function isOwnUrl(url: string): boolean {
-  return ownBases.some((base) => url.startsWith(base));
+  return ownBases.some((base) => url.startsWith(`${base}/api/v1/`));
 }
 
 /** A 401 under a host's configuration: retry, the host renews its credential. */
