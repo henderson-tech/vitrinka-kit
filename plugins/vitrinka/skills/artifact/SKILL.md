@@ -1,6 +1,6 @@
 ---
 name: artifact
-description: "Author or update Vitrinka artifacts, guides, reports, diagrams and repository pages. Publish official documentation tied to an app release and share its latest or pinned edition. Use publish for UI captures."
+description: "Author or update Vitrinka artifacts, guides, reports, diagrams and repository pages. Publish official documentation tied to an app release and share its latest or pinned edition. Approve a client edition and send its link. Use publish for UI captures."
 metadata:
   vitrinka-contract: "2026-09-15"
 ---
@@ -62,18 +62,20 @@ Modes: `artifact [standalone|page|diagram|docs|review]`. Everything authored lan
 - A `meeting` block's `source` says where a typed action is filed; it is never filled or reloaded.
 - A task written as a key in prose or as a `task_refs` item resolves live per reader, beside its state as of the document; never author `asOf`, `mark`, `target`, `inlineRefs` or `closed`.
 - Before a document goes outside: `refresh {card, closed: true}`, then `share_board {board, cardId, scope: "document", audience: "public"}`.
+- A client gets one approved edition, never the working text: `get {kind: "edition_preview", id}` answers their copy, the `revision` and any block older than its source (`refresh` it first); `create {kind: "edition", id, clientRef, revision, reason}` approves it as a person; `create {kind: "edition_link", id, edition, clientRef, recipients?}` sends it; `delete {kind: "edition_link", id, edition, link}` stops a link and keeps its record. A later edition is a new approval and a new link; no link follows it. An edition a privacy withdrawal took words off lists `withdrawn` and answers 410 `edition_withdrawn`: send a newer edition or approve a new one.
+- To collect comments on one saved version, add `mode: "annotate", version: N` to a document link. Omit version to follow changes.
 - A project's look is its document theme: `get {kind: "document_theme", project}`; `update` replaces it and takes `dryRun`; a document overrides it only with a reason.
 - In a bound checkout the theme and the workspace DESIGN are on disk, read-only and kept in step by the session hook: `.vitrinka/settings/project/DOCUMENT.md`, `.vitrinka/settings/workspace/DESIGN.md`; read them there, never edit them.
 - Change one with `vitrinka settings put <kind> <file>` (`--check` validates only) or `update {kind: "settings_file", file: "<kind>"}`; a refusal answers the validator's finding and the corrected call; the contract is `docs {topic: "guide:settings-files"}`.
 - A set of pages read together is a space: pages of a docs board; `create {kind: "space_version"}` names a moment of it.
-- A document keeps every version of its text (each push, each editing sitting): `list` · `get` · `update {kind: "artifact_version", id}` by its card id or URL; the contract is `docs {topic: "board:doc"}`.
+- A document keeps every version of its text (each push, each editing sitting; people editing together share one, an agent's edits are its own). Before a restore read who wrote what is newer (`since`) and pass its `revision` as `expectedRevision`: `list` · `get` · `update {kind: "artifact_version", id}` by its card id or URL; the contract is `docs {topic: "board:doc"}`.
 
 ## Every surface
 
 - Doors in this order: the vitrinka MCP tools, then the `vitrinka` CLI for pushes and imports (`board push`, `board artifact`, `board diagram`); an operation neither exposes has no door: say so and stop.
 - Read each shape in `docs` (alias `artifact_docs`; CLI `vitrinka docs <topic>`), never recall; retired shapes and unnamed fields are rejected.
 - A renderer failure keeps its semantic source and is reported as a defect, never replaced by a raster or base64 figure or a hand-grown rectangle.
-- Edit an element by reference: `read_element {id}` (outline, revision, JSON Pointer paths; `{id, paths:[...]}` for values), then `edit_element {id, revision, edits:[{op, path, value}]}` (`replace`, `add` with `-` appending, `remove` without value).
+- Edit an element by reference: `read_element {id}` (outline, revision, JSON Pointer paths; `{id, paths:[...]}` for values), then `edit_element {id, revision, edits:[{op, path, value}]}` (`replace`, `add` with `-` appending, `remove` without value). A document somebody else pushed takes it too, on your person's right.
 - Edits apply in order; indexes hold only for the revision read; a 409 means re-read and reconcile, never blindly retry.
 - Edit a pushed card through a file, never retype it: `vitrinka board cards get <board> <id> --field src --out f`, edit, `vitrinka board cards patch <board> <id> --set-file src=f --expect-revision <rev>`; artifact markup is `--set-file html=<file>`.
 - Write plain URLs, `[label](url)` or task keys (`vt-12`) in prose; the reader gets a chip with the target's title as far as that reader may see it.
