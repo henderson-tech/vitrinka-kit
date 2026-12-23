@@ -384,6 +384,39 @@ describe('pending shots', () => {
     expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 
+  it('sends the events when only a file refuses to go', async () => {
+    configureRecorderPlatform({
+      ...platform,
+      files: { ...platform.files, remove: async () => Promise.reject(new Error('busy')) },
+    });
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    queue.pushRawEvent({ ...shot, kind: 'shot', blobKey: 'blob-1', payload: {} });
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    await queue.flush();
+    expect(transport.eventBatches.flat()).toHaveLength(1);
+    expect(queue.queuedCount()).toBe(0);
+  });
+
+  it('keeps a pending shot until its event is stored', async () => {
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    const { set } = memStore;
+    memStore.set = (key, value) => {
+      if (key.endsWith('buffer')) throw new Error('disk full');
+      set(key, value);
+    };
+    try {
+      await queue.flush().catch(() => undefined);
+      await queue.flush().catch(() => undefined);
+      expect(deleted).toEqual([]);
+    } finally {
+      memStore.set = set;
+    }
+    await queue.flush();
+    expect(transport.shotSeqs).toEqual([1]); // uploaded once
+    expect(deleted).toEqual(['/docs/vitrinka-recorder/pend-1.jpg']);
+  });
+
   it('forgets a pending shot before its file goes, so an app killed in between is not left waiting for it', async () => {
     let listed = -1;
     configureRecorderPlatform({

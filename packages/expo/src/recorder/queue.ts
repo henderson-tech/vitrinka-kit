@@ -600,10 +600,13 @@ async function drainPending(limit = 5): Promise<boolean> {
   const rec = getState();
   let done = 0;
   // Off the list BEFORE its file goes: an app killed in between must not come
-  // back waiting for a file that no longer exists.
+  // back waiting for a file that no longer exists. A file that refuses to go
+  // is only litter, never a reason to hold the stream.
   const settle = async (item: PendingShot): Promise<void> => {
     setPendIdx(getPendIdx().filter((p) => p.seq !== item.seq || p.sessionId !== item.sessionId));
-    await requirePlatform().files.remove(item.fileUri);
+    await requirePlatform()
+      .files.remove(item.fileUri)
+      .catch((e: unknown) => console.warn(`vitrinka: could not remove the file of shot seq ${item.seq}`, e));
   };
   for (const item of idx) {
     if (done >= limit) break;
@@ -613,26 +616,25 @@ async function drainPending(limit = 5): Promise<boolean> {
       await settle(item);
       continue;
     }
-    // Uploaded already: the app was killed before the entry left the list.
-    if (getBuffer().some((ev) => ev.kind === 'shot' && ev.seq === item.seq)) {
-      await settle(item);
-      continue;
-    }
     try {
-      const up = await uploadShot(rec.sessionId, item.seq, item.fileUri);
-      // The pointer event joins the buffer only now, keeping its original
-      // seq — a late retry fills the stream's gap.
-      pushRawEvent({
-        seq: item.seq,
-        ts: item.ts,
-        tabId: item.tabId,
-        tabHost: item.tabHost,
-        kind: 'shot',
-        blobKey: up.blobKey,
-        payload: item.payload,
-      });
+      // Uploaded already when the app was killed, or its event could not be
+      // stored, before the entry left the list.
+      if (!getBuffer().some((ev) => ev.kind === 'shot' && ev.seq === item.seq)) {
+        const up = await uploadShot(rec.sessionId, item.seq, item.fileUri);
+        // The pointer event joins the buffer only now, keeping its original
+        // seq — a late retry fills the stream's gap.
+        pushRawEvent({
+          seq: item.seq,
+          ts: item.ts,
+          tabId: item.tabId,
+          tabHost: item.tabHost,
+          kind: 'shot',
+          blobKey: up.blobKey,
+          payload: item.payload,
+        });
+        noteSync();
+      }
       persistNow();
-      noteSync();
       await settle(item);
     } catch (e) {
       const verdict = finalVerdict(e);
