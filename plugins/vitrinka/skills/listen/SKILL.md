@@ -37,6 +37,7 @@ Modes: `listen [board]` services new annotations live; `listen resolve [board]` 
 - `№<id> [<intent>] <board>: <prompt…>` is a new annotation: drain `wait_for_work({…scope, timeoutSec: 1})` (NOT 50) until `{"idle":true}`, working each capsule serially, oldest first.
 - On idle end the turn on every rung.
 - `№<id> [answer] <board>: <question> → <answer>` is an answered board question in `choices[]`: record the decision (answer, `note`, per-pick `notes`) per the `brainstorming` skill in this turn; re-read via `get {kind:"questions", board}` if lost.
+- `№<id> [answer] <board>, <title> (/a/<card>): …` was answered inside a document: drain and re-read with `{card}`, then work the decision into that document's text (`edit_element`).
 - `№<id> [ask] <board>: <question> → <prompt>` is an ask in `asks[]`: service it FIRST with `answer_ask {id, text, partial:true}` in 2–4 sentence chunks, the last without `partial`, grounded in this repo's code, never a code change.
 - `№<id> [session] <project>: testing session started — …` is a recorder session in `sessions[]`: the № is a session id (`get {kind:"session", id}`, never `get {kind:"annotation"}`); run `listen pair`.
 - `· keepalive <scope>` is not work: do nothing and end the turn; batched with real lines, drain normally.
