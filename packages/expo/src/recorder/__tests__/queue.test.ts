@@ -384,11 +384,11 @@ describe('pending shots', () => {
     expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 
-  it('sends the events when only a file refuses to go', async () => {
-    configureRecorderPlatform({
-      ...platform,
-      files: { ...platform.files, remove: async () => Promise.reject(new Error('busy')) },
-    });
+  it.each([
+    ['refuses to go', () => Promise.reject(new Error('busy'))],
+    ['takes for ever to go', () => new Promise<void>(() => {})],
+  ])('sends the events when only a file %s', async (_how, remove) => {
+    configureRecorderPlatform({ ...platform, files: { ...platform.files, remove } });
     const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
     queue.pushRawEvent({ ...shot, kind: 'shot', blobKey: 'blob-1', payload: {} });
     await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
@@ -406,8 +406,8 @@ describe('pending shots', () => {
       set(key, value);
     };
     try {
-      await queue.flush().catch(() => undefined);
-      await queue.flush().catch(() => undefined);
+      expect(await queue.flush()).toBe(false); // to be tried again, not thrown at Stop
+      expect(await queue.flush()).toBe(false);
       expect(deleted).toEqual([]);
     } finally {
       memStore.set = set;

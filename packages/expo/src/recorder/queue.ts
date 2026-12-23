@@ -576,6 +576,13 @@ export function resetIdle(): void {
   noteActivity();
 }
 
+/** Nothing waits for a file to go or fails with it: one left behind is only litter. */
+function dropFile({ seq, fileUri }: PendingShot): void {
+  void requirePlatform()
+    .files.remove(fileUri)
+    .catch((e: unknown) => console.warn(`vitrinka: could not remove the file of shot seq ${seq}`, e));
+}
+
 /** Persist a failed shot upload for oldest-first retry, bound to its session. */
 export async function queuePendingShot(item: PendingShot): Promise<void> {
   const idx = getPendIdx();
@@ -583,7 +590,7 @@ export async function queuePendingShot(item: PendingShot): Promise<void> {
   while (idx.length > MAX_PENDING) {
     const drop = idx.shift();
     console.warn(`vitrinka: pending upload queue full — dropped shot seq ${drop?.seq}`);
-    if (drop) await requirePlatform().files.remove(drop.fileUri);
+    if (drop) dropFile(drop);
   }
   setPendIdx(idx);
 }
@@ -600,20 +607,17 @@ async function drainPending(limit = 5): Promise<boolean> {
   const rec = getState();
   let done = 0;
   // Off the list BEFORE its file goes: an app killed in between must not come
-  // back waiting for a file that no longer exists. A file that refuses to go
-  // is only litter, never a reason to hold the stream.
-  const settle = async (item: PendingShot): Promise<void> => {
+  // back waiting for a file that no longer exists.
+  const settle = (item: PendingShot): void => {
     setPendIdx(getPendIdx().filter((p) => p.seq !== item.seq || p.sessionId !== item.sessionId));
-    await requirePlatform()
-      .files.remove(item.fileUri)
-      .catch((e: unknown) => console.warn(`vitrinka: could not remove the file of shot seq ${item.seq}`, e));
+    dropFile(item);
   };
   for (const item of idx) {
     if (done >= limit) break;
     done++;
     if (!rec || item.sessionId !== rec.sessionId) {
       console.warn(`vitrinka: dropping shot seq ${item.seq} from ended session ${item.sessionId}`);
-      await settle(item);
+      settle(item);
       continue;
     }
     try {
@@ -635,12 +639,12 @@ async function drainPending(limit = 5): Promise<boolean> {
         noteSync();
       }
       persistNow();
-      await settle(item);
+      settle(item);
     } catch (e) {
       const verdict = finalVerdict(e);
       if (verdict !== null) {
         console.warn(`vitrinka: shot seq ${item.seq} rejected permanently (${verdict}) — dropped`);
-        await settle(item);
+        settle(item);
         continue;
       }
       noteFailure(e);
@@ -724,10 +728,10 @@ async function flushInner(): Promise<boolean> {
       return false;
     }
   }
-  // The batch is in flight — make sure it is on disk before the network call,
-  // so a crash mid-POST cannot lose it (the in-memory buffer is debounced).
-  persistBuffer();
   try {
+    // The batch is in flight — make sure it is on disk before the network call,
+    // so a crash mid-POST cannot lose it (the in-memory buffer is debounced).
+    persistBuffer();
     await api('POST', `/api/v1/sessions/${rec.sessionId}/events`, { events: batch });
   } catch (e) {
     const verdict = finalVerdict(e);
@@ -782,8 +786,8 @@ export async function drainBuffer(deadlineMs = 60000): Promise<boolean> {
 export async function resetQueues(): Promise<void> {
   setBuffer([]);
   const idx = getPendIdx();
-  for (const p of idx) await requirePlatform().files.remove(p.fileUri);
   setPendIdx([]);
+  idx.forEach(dropFile);
 }
 
 /**
