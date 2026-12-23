@@ -148,6 +148,7 @@ export async function uploadShot(
     headers: { ...authorization(), 'content-type': 'image/jpeg' },
     fileUri,
   });
+  if (res === null) throw new VitrinkaApiError(`shot seq ${seq}: its file is gone`, 410);
   if (res.status < 200 || res.status >= 300) {
     reportStatus(res.status);
     throw new VitrinkaApiError(`POST shot seq ${seq} → ${res.status}: ${res.body}`, res.status);

@@ -373,6 +373,27 @@ describe('pending shots', () => {
     expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 
+  it('forgets a pending shot before its file goes, so an app killed in between is not left waiting for it', async () => {
+    let listed = -1;
+    configureRecorderPlatform({
+      ...platform,
+      files: { ...platform.files, remove: async () => void (listed = queue.queuedCount()) },
+    });
+    for (const seq of [1, 2]) {
+      await queue.queuePendingShot({
+        seq,
+        ts: new Date().toISOString(),
+        tabId: 'home',
+        tabHost: '/home',
+        sessionId: 'sess-1',
+        fileUri: `/docs/vitrinka-recorder/pend-${seq}.jpg`,
+      });
+    }
+    transport.shots = [{ ok: true }, { ok: false, status: 500 }];
+    await queue.flush();
+    expect(listed).toBe(2); // the first one's event, and the second one
+  });
+
   it('keeps a pending shot on a transient upload failure', async () => {
     transport.shots = [{ ok: false, status: 500 }];
     await queue.queuePendingShot({

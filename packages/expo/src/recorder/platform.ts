@@ -16,12 +16,15 @@ export interface RecorderPlatform {
    * its text is unreadable, never the full frame. null = nothing to capture now.
    */
   capture(size?: { width: number; height: number }): Promise<string | null>;
-  /** POST a file's bytes. Resolves for every HTTP status, rejects when none came. */
+  /**
+   * POST a file's bytes. Resolves for every HTTP status, rejects when none came.
+   * null = the file is gone, so no retry can ever send it.
+   */
   upload(input: {
     url: string;
     headers: Record<string, string>;
     fileUri: string;
-  }): Promise<{ status: number; body: string }>;
+  }): Promise<{ status: number; body: string } | null>;
   files: {
     /**
      * Move a temp capture where it survives a restart and a cache purge;

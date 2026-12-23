@@ -12,7 +12,7 @@ mock.module('expo-constants', () => ({ default: { expoConfig: null } }));
 mock.module('expo-file-system', () => ({ Directory: class {}, File: class {}, Paths: {} }));
 mock.module('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///new/Documents/',
-  getInfoAsync: async () => ({ exists: true }),
+  getInfoAsync: async (uri: string) => ({ exists: !uri.includes('gone') }),
   makeDirectoryAsync: async () => undefined,
   moveAsync: async () => undefined,
   deleteAsync: async (uri: string) => void touched.push(uri),
@@ -46,4 +46,11 @@ it('finds a kept keyframe after iOS moved the container, and leaves temp files a
   await files.remove('/tmp/a.jpg');
   const moved = 'file:///new/Documents/vitrinka-recorder/pend-3.jpg';
   expect(touched).toEqual([moved, moved, '/tmp/a.jpg']);
+});
+
+it('says a keyframe is gone instead of failing to send it', async () => {
+  const before = touched.length;
+  const { upload } = expoRecorderPlatform();
+  expect(await upload({ url: 'https://h.test', headers: {}, fileUri: 'file:///x/vitrinka-recorder/gone.jpg' })).toBeNull();
+  expect(touched).toHaveLength(before);
 });

@@ -599,14 +599,18 @@ async function drainPending(limit = 5): Promise<boolean> {
   if (idx.length === 0) return true;
   const rec = getState();
   let done = 0;
-  const gone = new Set<number>();
+  // Off the list BEFORE its file goes: an app killed in between must not come
+  // back waiting for a file that no longer exists.
+  const settle = async (item: PendingShot): Promise<void> => {
+    setPendIdx(getPendIdx().filter((p) => p.seq !== item.seq || p.sessionId !== item.sessionId));
+    await requirePlatform().files.remove(item.fileUri);
+  };
   for (const item of idx) {
     if (done >= limit) break;
     done++;
     if (!rec || item.sessionId !== rec.sessionId) {
       console.warn(`vitrinka: dropping shot seq ${item.seq} from ended session ${item.sessionId}`);
-      gone.add(item.seq);
-      await requirePlatform().files.remove(item.fileUri);
+      await settle(item);
       continue;
     }
     try {
@@ -622,15 +626,14 @@ async function drainPending(limit = 5): Promise<boolean> {
         blobKey: up.blobKey,
         payload: item.payload,
       });
+      persistNow();
       noteSync();
-      gone.add(item.seq);
-      await requirePlatform().files.remove(item.fileUri);
+      await settle(item);
     } catch (e) {
       const verdict = finalVerdict(e);
       if (verdict !== null) {
         console.warn(`vitrinka: shot seq ${item.seq} rejected permanently (${verdict}) — dropped`);
-        gone.add(item.seq);
-        await requirePlatform().files.remove(item.fileUri);
+        await settle(item);
         continue;
       }
       noteFailure(e);
@@ -638,7 +641,6 @@ async function drainPending(limit = 5): Promise<boolean> {
       break; // transient — stop the pass, the next flush retries
     }
   }
-  if (gone.size) setPendIdx(getPendIdx().filter((p) => !gone.has(p.seq)));
   return getPendIdx().length === 0;
 }
 

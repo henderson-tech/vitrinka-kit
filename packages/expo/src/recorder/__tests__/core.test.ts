@@ -234,6 +234,25 @@ describe('a host-configured server', () => {
     expect(net.map((e) => e.payload.url)).toEqual(['https://h.test/app/data', 'https://h.test.au/data']);
   });
 
+  it('a kept keyframe whose file is gone does not hold up the rest, or Stop', async () => {
+    const { core, configure } = world();
+    let answer: 'offline' | 'gone' = 'offline';
+    configure({
+      upload: async () => {
+        if (answer === 'offline') throw new Error('offline');
+        return null;
+      },
+    });
+    core.configureRecorder({ url: 'https://h.test' });
+    core.installRecorder();
+    await core.startSession();
+    core.recordTouch({ x: 1, y: 2 });
+    await settle(); // queued for a retry
+    answer = 'gone';
+    await core.stopSession();
+    expect(core.hasStoredRecording()).toBe(false);
+  });
+
   it('a 401 drops nothing: queue, keyframe and recording wait for the next token', async () => {
     const { core, configure, sent, events, server, kept } = world();
     configure();

@@ -65,7 +65,9 @@ export function expoRecorderPlatform({
       return root?.current ? captureRef(root.current, options) : null;
     },
     async upload({ url, headers, fileUri }) {
-      const { status, body } = await uploadAsync(url, located(fileUri), {
+      const file = located(fileUri);
+      if (!(await getInfoAsync(file)).exists) return null;
+      const { status, body } = await uploadAsync(url, file, {
         httpMethod: 'POST',
         uploadType: FileSystemUploadType.BINARY_CONTENT,
         headers,
