@@ -128,7 +128,18 @@ export interface StartOptions {
   idleStopMs?: number;
 }
 
-export async function startSession(opts: StartOptions = {}): Promise<SessionState> {
+let starting: Promise<SessionState> | null = null;
+
+export function startSession(opts: StartOptions = {}): Promise<SessionState> {
+  // Single-flight, like stopSession: the HUD's and the host's own button must
+  // not open two sessions, of which only the later one is ever stopped.
+  starting ??= startOnce(opts).finally(() => {
+    starting = null;
+  });
+  return starting;
+}
+
+async function startOnce(opts: StartOptions): Promise<SessionState> {
   // The safe defaults apply from the first captured byte; the workspace
   // policy (fetched in parallel with the create — fetchPolicy never rejects)
   // can only ADD rules or, self-host only, fullFidelity.

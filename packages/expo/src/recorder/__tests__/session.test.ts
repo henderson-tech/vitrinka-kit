@@ -486,6 +486,14 @@ describe('startSession lane + tagging', () => {
     expect(queue.getState()?.environment).toBe('development');
   });
 
+  it('two starts at once share one recording', async () => {
+    queue.setState(null);
+    const [a, b] = await Promise.all([session.startSession(), session.startSession()]);
+    const creates = api.mock.calls.filter(([method, path]) => method === 'POST' && path === '/api/v1/sessions');
+    expect(creates).toHaveLength(1);
+    expect(b.sessionId).toBe(a.sessionId);
+  });
+
   it('a machine-driven start rides the sim lane and carries the ai tag', async () => {
     await session.startSession({
       title: 'offers flow',
