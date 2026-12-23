@@ -359,6 +359,29 @@ describe('session binding', () => {
   });
 });
 
+describe('after uninstall', () => {
+  // The recording is still stored, so its session alone cannot tell these apart.
+  it('drops a fetch that was in flight', async () => {
+    served = new Response('{"a":1}', { status: 200, headers: { 'content-length': '7' } });
+    const inFlight = fetch('https://api.test/slow');
+    patchNetwork()();
+    await inFlight;
+    await settled();
+    expect(recorded()).toHaveLength(0);
+  });
+
+  it('drops an XHR that was in flight', () => {
+    const XHRCls = (globalThis as unknown as { XMLHttpRequest: ReturnType<typeof makeStubXHR> })
+      .XMLHttpRequest;
+    const xhr = new XHRCls();
+    xhr.open('GET', 'https://api.test/slow');
+    xhr.send();
+    patchNetwork()();
+    xhr.fire('loadend');
+    expect(recorded()).toHaveLength(0);
+  });
+});
+
 describe('non-blocking record', () => {
   it('resolves the caller‘s fetch WITHOUT waiting for the body read', async () => {
     let released: (() => void) | undefined;

@@ -367,9 +367,9 @@ function patchFetch(): () => void {
         (async () => {
           // Re-check AFTER the await, and require the SAME session — the run may
           // have been paused/stopped meanwhile.
-          if (!stillCapturing(origin)) return;
+          if (!live || !stillCapturing(origin)) return;
           const resBody = clone ? await readBoundedBody(clone, headers) : undefined;
-          if (!stillCapturing(origin)) return;
+          if (!live || !stillCapturing(origin)) return;
           const rawReqHeaders = rawFetchReqHeaders(input, init);
           recordNet({
             method,
@@ -386,7 +386,7 @@ function patchFetch(): () => void {
       );
       return res;
     } catch (e) {
-      if (stillCapturing(origin)) {
+      if (live && stillCapturing(origin)) {
         recordNet({ method, url, error: String(e), ms: Date.now() - started, via: 'fetch' });
       }
       throw e;
@@ -443,8 +443,9 @@ function patchXhr(): () => void {
         // Re-check at COMPLETION, and require the SAME session: a pause/stop
         // mid-flight means no event is recorded (so reading responseText would
         // be waste), and a request that outlives its session must
-        // not be attributed to the next one.
-        if (!stillCapturing(origin)) return;
+        // not be attributed to the next one. Nor may one that outlives this
+        // patch be recorded at all: its recording may still be stored.
+        if (!live || !stillCapturing(origin)) return;
         let rawResHeaders: Record<string, string> | undefined;
         try {
           rawResHeaders = parseRawHeaders(this.getAllResponseHeaders());
