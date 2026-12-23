@@ -30,20 +30,6 @@ function liveSession(paused = false) {
 // NOTE: deliberately NO mock of the queue/session modules — `mock.module` is
 // process-wide in bun test, and stubbing them here silently broke session.test.ts
 // in a full-suite run. This suite drives the REAL queue instead.
-mock.module('expo-constants', () => ({
-  default: { expoConfig: { ios: { bundleIdentifier: 'com.example.app.dev' }, version: '9.9.9' } },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async () => undefined,
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
-
 const apiStatus = (await import(
   '../api-status'
 )) as typeof import('../api-status');
@@ -370,6 +356,29 @@ describe('session binding', () => {
     await inFlight;
     await settled();
     expect(recorded()).toHaveLength(0); // belongs to A, which is gone — not B's stream
+  });
+});
+
+describe('after uninstall', () => {
+  // The recording is still stored, so its session alone cannot tell these apart.
+  it('drops a fetch that was in flight', async () => {
+    served = new Response('{"a":1}', { status: 200, headers: { 'content-length': '7' } });
+    const inFlight = fetch('https://api.test/slow');
+    patchNetwork()();
+    await inFlight;
+    await settled();
+    expect(recorded()).toHaveLength(0);
+  });
+
+  it('drops an XHR that was in flight', () => {
+    const XHRCls = (globalThis as unknown as { XMLHttpRequest: ReturnType<typeof makeStubXHR> })
+      .XMLHttpRequest;
+    const xhr = new XHRCls();
+    xhr.open('GET', 'https://api.test/slow');
+    xhr.send();
+    patchNetwork()();
+    xhr.fire('loadend');
+    expect(recorded()).toHaveLength(0);
   });
 });
 

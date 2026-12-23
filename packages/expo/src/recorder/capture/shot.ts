@@ -1,19 +1,14 @@
 /**
- * Screenshot keyframes — react-native-view-shot captureRef on the recorder's
- * root wrapper (design decision), throttled like the extension's
+ * Screenshot keyframes — the platform's `capture()`, throttled like the extension's
  * captureVisibleTab path. Direct upload keeps the allocated seq; a failed
  * upload persists the JPEG to disk and rides the pending queue, gap-filling
  * the stream on a later retry.
  */
 
-import { deleteAsync } from 'expo-file-system/legacy';
-import type { RefObject } from 'react';
-import { Dimensions, PixelRatio, type View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
-
 import { eventRoute, pixelPolicy } from './redact';
 
 import { uploadShot } from '../api';
+import { recorderPlatform, requirePlatform } from '../platform';
 import {
   countShot,
   getState,
@@ -38,13 +33,13 @@ const SHOT_THROTTLE_MS = 700;
 const BLUR_WIDTH = 96;
 
 /**
- * captureRef sizing for the active redaction rules: normal captures pass no
- * size (full fidelity of the frame); under 'blur' the output is resized to
+ * Capture sizing for the active redaction rules: normal captures pass no size
+ * (full fidelity of the frame); under 'blur' the output is resized to
  * BLUR_WIDTH keeping the window's aspect ratio.
  */
-function blurCaptureOpts(): { width: number; height: number } | Record<string, never> {
-  if (pixelPolicy() !== 'blur') return {};
-  const { width, height } = Dimensions.get('window');
+function blurSize(): { width: number; height: number } | undefined {
+  if (pixelPolicy() !== 'blur') return undefined;
+  const { width, height } = requirePlatform().window();
   const aspect = width > 0 && height > 0 ? height / width : 2;
   return { width: BLUR_WIDTH, height: Math.max(1, Math.round(BLUR_WIDTH * aspect)) };
 }
@@ -56,23 +51,29 @@ function blurCaptureOpts(): { width: number; height: number } | Record<string, n
  * so density-scaled coordinates would land far outside the image.
  */
 function captureScale(): number {
-  if (pixelPolicy() !== 'blur') return PixelRatio.get();
-  const { width } = Dimensions.get('window');
+  const { width, scale } = requirePlatform().window();
+  if (pixelPolicy() !== 'blur') return scale;
   return width > 0 ? BLUR_WIDTH / width : 1;
+}
+
+/** Let the frame that triggered the capture (a transition, a ripple) paint first. */
+function painted(): Promise<void> {
+  return new Promise((res) => {
+    const settle = () => setTimeout(res, 80);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(settle);
+    else settle();
+  });
 }
 
 /** Release a temp capture we are not going to send. */
 function discardTmp(uri: string): void {
-  void deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+  void requirePlatform()
+    .files.remove(uri)
+    .catch(() => undefined);
 }
 
-let rootRef: RefObject<View | null> | null = null;
 let lastShot = 0;
 let inFlight: Promise<void> | null = null;
-
-export function setShotRoot(ref: RefObject<View | null>): void {
-  rootRef = ref;
-}
 
 /** Test-only: clear the throttle so consecutive cases each get a capture. */
 export function __resetShotThrottleForTests(): void {
@@ -88,7 +89,7 @@ export function __resetShotThrottleForTests(): void {
  */
 export function shoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   const rec = getState();
-  if (!rec || rec.paused || rec.dead || !rootRef?.current) return Promise.resolve();
+  if (!rec || rec.paused || rec.dead || !recorderPlatform()) return Promise.resolve();
   const now = Date.now();
   if (now - lastShot < SHOT_THROTTLE_MS || inFlight) return Promise.resolve();
   lastShot = now;
@@ -127,25 +128,21 @@ export interface HeldShot {
  */
 export async function captureHeldShot(): Promise<HeldShot | null> {
   const rec = getState();
-  if (!rec || rec.paused || rec.dead || !rootRef?.current) return null;
+  if (!rec || rec.paused || rec.dead || !recorderPlatform()) return null;
   const origin = rec.sessionId;
   let tmpUri: string;
   let frameScale = 1;
   try {
-    // Let the marquee's final frame paint before freezing it.
-    await new Promise<void>((res) => requestAnimationFrame(() => setTimeout(res, 80)));
-    if (!isSessionLive(origin) || !rootRef.current) return null;
+    await painted(); // the marquee's final frame
+    if (!isSessionLive(origin)) return null;
     // Freeze the scale at capture time — a policy flip between the capture
     // and the note commit must not desync rect space from the pixels.
     frameScale = captureScale();
-    tmpUri = await captureRef(rootRef.current, {
-      format: 'jpg',
-      quality: 0.7,
-      result: 'tmpfile',
-      ...blurCaptureOpts(),
-    });
+    const captured = await requirePlatform().capture(blurSize());
+    if (captured === null) return null;
+    tmpUri = captured;
   } catch (e) {
-    console.warn('vitrinka: annotate captureRef failed', e);
+    console.warn('vitrinka: annotate capture failed', e);
     return null;
   }
   if (!isSessionLive(origin)) {
@@ -207,7 +204,7 @@ async function commitHeldShot(
     discardTmp(tmpUri);
   } catch (e) {
     console.warn('vitrinka: annotate shot upload failed — queued for retry', e);
-    const fileUri = await persistShotFile(tmpUri, seq);
+    const fileUri = await persistShotFile(tmpUri, origin, seq);
     await queuePendingShot({
       seq,
       ts,
@@ -223,7 +220,7 @@ async function commitHeldShot(
 
 async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   const rec = getState();
-  if (!rec || !rootRef?.current) return;
+  if (!rec) return;
   // The session this keyframe belongs to. Every await below is a point where
   // Stop may have completed (its capture wait is deadline-bounded since
   // and a NEW session may have started: without re-checking, a slow
@@ -231,19 +228,13 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   // pushed the event into B's stream.
   const origin = rec.sessionId;
   try {
-    // Let the frame that triggered the shot (navigation transition, ripple)
-    // actually paint before capturing.
-    await new Promise<void>((res) => requestAnimationFrame(() => setTimeout(res, 80)));
-    if (!isSessionLive(origin) || !rootRef.current) return;
+    await painted();
+    if (!isSessionLive(origin)) return;
     // From here on a temp JPEG exists on disk, so every early return must clean
     // it up — an abandoned keyframe otherwise leaks a file per capture that
     // outlived its session.
-    const tmpUri = await captureRef(rootRef.current, {
-      format: 'jpg',
-      quality: 0.7,
-      result: 'tmpfile',
-      ...blurCaptureOpts(),
-    });
+    const tmpUri = await requirePlatform().capture(blurSize());
+    if (tmpUri === null) return;
     // Allocate the seq only while the ORIGIN session is still current.
     if (!isSessionLive(origin)) return void discardTmp(tmpUri);
     const seq = nextSeq();
@@ -275,7 +266,7 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
       // Not lost: the JPEG rides the disk-backed pending queue and retries
       // ahead of the next flushes, keeping its allocated seq.
       console.warn('vitrinka: shot upload failed — queued for retry', e);
-      const fileUri = await persistShotFile(tmpUri, seq);
+      const fileUri = await persistShotFile(tmpUri, origin, seq);
       // Still bound to `origin`: the pending drain drops items whose session
       // is gone, which is the correct outcome for a keyframe that outlived it.
       await queuePendingShot({
@@ -290,6 +281,6 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
       scheduleFlush();
     }
   } catch (e) {
-    console.warn('vitrinka: captureRef failed', e);
+    console.warn('vitrinka: capture failed', e);
   }
 }

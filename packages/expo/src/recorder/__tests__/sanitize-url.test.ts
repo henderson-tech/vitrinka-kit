@@ -6,20 +6,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 
-mock.module('expo-constants', () => ({
-  default: { expoConfig: { ios: { bundleIdentifier: 'com.example.app.dev' }, version: '9.9.9' } },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async () => undefined,
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
-
 const apiStatus = (await import(
   '../api-status'
 )) as typeof import('../api-status');

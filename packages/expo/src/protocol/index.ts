@@ -88,6 +88,8 @@ export interface SessionCreateRequest {
   /** App id the server resolves project+environment from. */
   app: string;
   title: string;
+  /** Explicit project; omitted = the server's app-id rule decides. */
+  project?: string;
   /** Explicit server lane; omitted = the server's app-id rule decides. */
   environment?: string;
   meta?: {

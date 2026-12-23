@@ -12,10 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 // -- module mocks (must be registered before the SUT is imported) ------------
 
-const fsCalls: { deleted: string[]; moved: { from: string; to: string }[] } = {
-  deleted: [],
-  moved: [],
-};
+/** Files the queue removed. */
+let deleted: string[] = [];
 
 /**
  * Durable storage for the SUT: the package's own memory driver, injected
@@ -23,6 +21,7 @@ const fsCalls: { deleted: string[]; moved: { from: string; to: string }[] } = {
  * MMKV. rawStorage() reads/writes the SUT's store through the SAME driver
  * instance, which is what these durability tests need.
  */
+import { configureRecorderPlatform, type RecorderPlatform } from '../platform';
 import {
   __resetStorageForTests,
   configureRecorderStorage,
@@ -41,19 +40,18 @@ function rawStorage(): RecorderStorage {
 }
 
 
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async (uri: string) => {
-    fsCalls.deleted.push(uri);
+const platform: RecorderPlatform = {
+  app: { os: 'ios' },
+  window: () => ({ width: 390, height: 844, scale: 2 }),
+  capture: async () => null,
+  upload: async () => ({ status: 200, body: '{}' }),
+  files: {
+    keep: async (_tmp, name) => `/docs/${name}`,
+    remove: async (uri) => {
+      deleted.push(uri);
+    },
   },
-  moveAsync: async ({ from, to }: { from: string; to: string }) => {
-    fsCalls.moved.push({ from, to });
-  },
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
+};
 
 /** Scripted transport: each queued outcome applies to the next api()/upload. */
 type Outcome = { ok: true } | { ok: false; status: number };
@@ -156,8 +154,8 @@ beforeEach(async () => {
   transport.eventBatches = [];
   transport.shotSeqs = [];
   transport.gate = null;
-  fsCalls.deleted = [];
-  fsCalls.moved = [];
+  deleted = [];
+  configureRecorderPlatform(platform);
   queue.setState(liveSession());
   await queue.resetQueues();
 });
@@ -356,7 +354,7 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(0);
-    expect(fsCalls.deleted).toContain('/docs/vitrinka-recorder/pend-old.jpg');
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-old.jpg');
     expect(transport.shotSeqs).toEqual([]);
   });
 
@@ -372,7 +370,72 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(0);
-    expect(fsCalls.deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
+  });
+
+  it('does not send again a shot whose event is already on its way', async () => {
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    // Killed after the event was stored and before the entry left the list.
+    queue.pushRawEvent({ ...shot, kind: 'shot', blobKey: 'blob-1', payload: {} });
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    await queue.flush();
+    expect(transport.shotSeqs).toEqual([]);
+    expect((transport.eventBatches.flat() as queue.RecorderEvent[]).map((e) => e.seq)).toEqual([1]);
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
+  });
+
+  it.each([
+    ['refuses to go', () => Promise.reject(new Error('busy'))],
+    ['takes for ever to go', () => new Promise<void>(() => {})],
+  ])('sends the events when only a file %s', async (_how, remove) => {
+    configureRecorderPlatform({ ...platform, files: { ...platform.files, remove } });
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    queue.pushRawEvent({ ...shot, kind: 'shot', blobKey: 'blob-1', payload: {} });
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    await queue.flush();
+    expect(transport.eventBatches.flat()).toHaveLength(1);
+    expect(queue.queuedCount()).toBe(0);
+  });
+
+  it('keeps a pending shot until its event is stored', async () => {
+    const shot = { seq: 1, ts: new Date().toISOString(), tabId: 'home', tabHost: '/home' };
+    await queue.queuePendingShot({ ...shot, sessionId: 'sess-1', fileUri: '/docs/vitrinka-recorder/pend-1.jpg' });
+    const { set } = memStore;
+    memStore.set = (key, value) => {
+      if (key.endsWith('buffer')) throw new Error('disk full');
+      set(key, value);
+    };
+    try {
+      expect(await queue.flush()).toBe(false); // to be tried again, not thrown at Stop
+      expect(await queue.flush()).toBe(false);
+      expect(deleted).toEqual([]);
+    } finally {
+      memStore.set = set;
+    }
+    await queue.flush();
+    expect(transport.shotSeqs).toEqual([1]); // uploaded once
+    expect(deleted).toEqual(['/docs/vitrinka-recorder/pend-1.jpg']);
+  });
+
+  it('forgets a pending shot before its file goes, so an app killed in between is not left waiting for it', async () => {
+    let listed = -1;
+    configureRecorderPlatform({
+      ...platform,
+      files: { ...platform.files, remove: async () => void (listed = queue.queuedCount()) },
+    });
+    for (const seq of [1, 2]) {
+      await queue.queuePendingShot({
+        seq,
+        ts: new Date().toISOString(),
+        tabId: 'home',
+        tabHost: '/home',
+        sessionId: 'sess-1',
+        fileUri: `/docs/vitrinka-recorder/pend-${seq}.jpg`,
+      });
+    }
+    transport.shots = [{ ok: true }, { ok: false, status: 500 }];
+    await queue.flush();
+    expect(listed).toBe(2); // the first one's event, and the second one
   });
 
   it('keeps a pending shot on a transient upload failure', async () => {
@@ -387,7 +450,7 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(1);
-    expect(fsCalls.deleted).not.toContain('/docs/vitrinka-recorder/pend-1.jpg');
+    expect(deleted).not.toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 });
 

@@ -15,8 +15,11 @@ precisely so you can verify it.
 npx expo install @vitrinka/expo react-native-view-shot react-native-keyboard-controller react-native-safe-area-context expo-file-system expo-constants
 ```
 
-All native dependencies are peers on purpose (your app's versions win). MMKV
-and expo-router are **optional** — only needed if you import their subpaths.
+All native dependencies are peers on purpose (your app's versions win). They are
+marked optional because `@vitrinka/expo/recorder/core` needs none of them, so
+your package manager will not warn about a missing one: the command above is the
+full list for `/recorder` and `/recorder/host`. MMKV and expo-router are only
+needed if you import their subpaths.
 
 ## Wire it up
 
@@ -88,6 +91,68 @@ Unattended builds (CI, machine-driven runs) can still bake a token:
 EXPO_PUBLIC_VITRINKA_TOKEN=<vkr_ recorder key>   # admin-minted, ingest-only — never a workspace token
 ```
 
+## Drive it from your own app
+
+For an app that ships the recorder in its production builds on purpose and
+starts and stops it from its own screens. No build-time variable, no device
+link, no idle puck, no alerts: your app says where recordings go and shows
+what happened. These entries are outside the env gate and the Metro strip, so
+importing one bundles the recorder.
+
+**React Native** — `@vitrinka/expo/recorder/host`:
+
+```tsx
+import {
+  configureRecorder, configureRecorderPlatform, expoRecorderPlatform, hasStoredRecording,
+  RecorderPill, RecorderRoot, recordRoute, startSession, stopSession, subscribeRecorder,
+} from '@vitrinka/expo/recorder/host';
+
+configureRecorderPlatform(expoRecorderPlatform()); // once, at module level
+
+function App() {
+  const recording = useSyncExternalStore(subscribeRecorder, hasStoredRecording);
+  return (
+    <RecorderRoot active={recording}>
+      <Navigator onRoute={(pathname) => recordRoute({ pathname })} />
+      <RecorderPill labels={labels} onStop={stop} />
+    </RecorderRoot>
+  );
+}
+
+async function start() {
+  configureRecorder({ url, project: 'my-app' }); // `token` too, unless the address authenticates
+  await startSession();
+}
+```
+
+- `RecorderRoot` stays mounted; `active` turns capture on and off without
+  remounting your app. Inactive, nothing is patched and no timer runs. Make it
+  active for a recording a restart left behind as well: that resumes it.
+- Call `configureRecorder` before a stored recording resumes, and again
+  whenever the address or token changes, also mid-recording. Each call replaces
+  the whole configuration, `sanitizeUrl` included. A 401 drops nothing: the
+  recording and its queue wait for the address or token you configure next.
+- `topInset` and `bottomInset` on `RecorderPill` keep the pill clear of a header
+  and a tab bar; the sheets it opens lie over them. From a bottom spot the pill
+  rises with the keyboard, `keyboardInset` above it for an input bar.
+- Call `recordRoute` on every navigation, recording or not, so a recording
+  starts on the right route.
+- `expoRecorderPlatform()` captures the whole screen, native modals and form
+  sheets included; `{ capture: 'root' }` only what is inside `RecorderRoot`.
+- `RecorderPill` renders nothing while nothing records. `labels` holds every
+  string it shows or speaks (`RecorderLabels`, all required). Its Stop calls
+  your `onStop`; call `stopSession()` there and show the result.
+- `stopSession()` resolves with `{ sessionId, boardUrl? }`. It rejects when the
+  server cannot be reached; everything stays on the device, so offer Stop again.
+  It also rejects when the server had already refused the recording, which is
+  then over: `hasStoredRecording()` tells the two apart.
+
+**Any other JavaScript runtime** — `@vitrinka/expo/recorder/core` is the same
+recorder without the components, and imports no React, React Native or Expo.
+Give it a `RecorderPlatform` (capture, upload, files) and a synchronous
+`RecorderStorage`, call `installRecorder()` while recording, and report
+`recordRoute`, `recordTouch` and `recordAppState` yourself.
+
 ## Credentials in URL paths (`sanitizeUrl`)
 
 The redaction engine scrubs secrets in query strings and fragments
@@ -129,7 +194,7 @@ const sanitizeUrl = (url: string) => SECRET_PATHS.reduce((u, [rx, to]) => u.repl
 
 ## The production-strip guarantee
 
-Three layers, all shipped here:
+For `@vitrinka/expo/recorder`. Three layers, all shipped here:
 
 1. **Gate** — the exported components check `EXPO_PUBLIC_VITRINKA_*` as inlined
    literals; without them the recorder code is provably unreachable.

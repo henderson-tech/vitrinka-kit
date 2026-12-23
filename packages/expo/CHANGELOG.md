@@ -1,5 +1,45 @@
 # @vitrinka/expo
 
+## 0.3.0
+
+- **An app can drive the recorder itself (`@vitrinka/expo/recorder/host`).**
+  For apps that ship it in production on purpose: `configureRecorder({ url,
+  token, project, environment })` at runtime instead of a baked
+  `EXPO_PUBLIC_VITRINKA_URL`, exported `startSession` and `stopSession`, a
+  `RecorderRoot` whose `active` never remounts the app, and a `RecorderPill`
+  that is absent while nothing records, takes every string from `labels` and
+  hands Stop to the app. Keyframes capture the whole screen, native modals and
+  form sheets included. It is outside the env gate and `withRecorderStrip`. See
+  [Drive it from your own app](README.md#drive-it-from-your-own-app).
+- **The recorder runs without React Native (`@vitrinka/expo/recorder/core`).**
+  The same instance behind a `RecorderPlatform` the host supplies, with no
+  React, React Native or Expo in its import graph. All native peers are now
+  marked optional, so package managers no longer warn when an app that uses
+  `/recorder` misses one.
+- The address and token may change while recording: the next request uses the
+  new ones, and requests still under way to the old address are not captured.
+  With a configured server a 401 keeps the recording and its queue. The device
+  link still forgets itself on a 401.
+- **`maskAllText` keyframes are unreadable on iOS too.** They came out at 96
+  points instead of 96 pixels, 288 pixels wide on a 3x iPhone, large enough to
+  read, and annotation rects on them were off by the same factor.
+- A keyframe still waiting for its upload survives an iOS app update, which
+  moves the app's files.
+- **The HUD rides the keyboard** from its bottom spots, so a recording can be
+  stopped or marked while the app is typed in. `bottomInset` on the host's
+  `RecorderPill` keeps it clear of a tab bar, as `topInset` does for a header,
+  and `keyboardInset` of an input bar above the keyboard. Its sheets no longer
+  let the page show through their text.
+- **A keyframe that vanished no longer holds a recording open for ever.** An app
+  killed right after uploading a queued keyframe came back waiting for a file
+  it had already deleted; nothing behind it was sent and Stop never finished. A
+  platform's `upload` answers null for a file that is gone.
+- Two starts at once open one session, not two of which one never ends.
+- The app's own requests to the server's origin are captured; only the
+  recorder's API is left out. A request still in flight when capture is taken
+  off is no longer recorded.
+- `@vitrinka/expo/recorder` keeps its props, gate and strip.
+
 ## 0.2.3
 
 - **Credentials in route paths no longer reach vitrinka (`sanitizeUrl`).**

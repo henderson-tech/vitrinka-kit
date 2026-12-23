@@ -11,6 +11,7 @@
  */
 import { mock } from 'bun:test';
 
+import { configureRecorderPlatform } from '../src/recorder/platform';
 import { configureRecorderStorage, memoryRecorderStorage } from '../src/recorder/storage';
 
 // Durable storage for every suite: the in-memory driver, installed BEFORE any
@@ -19,6 +20,15 @@ import { configureRecorderStorage, memoryRecorderStorage } from '../src/recorder
 // is never reached. queue.test.ts swaps in its own instance (after a reset)
 // where it needs to observe the raw store.
 configureRecorderStorage(memoryRecorderStorage());
+
+// An inert device; suites that observe captures, files or uploads install theirs.
+configureRecorderPlatform({
+  app: { os: 'ios', id: 'com.example.app.dev', version: '9.9.9' },
+  window: () => ({ width: 390, height: 844, scale: 2 }),
+  capture: async () => null,
+  upload: async () => ({ status: 200, body: '{}' }),
+  files: { keep: async (_tmp, name) => `/docs/${name}`, remove: async () => undefined },
+});
 
 mock.module('react-native', () => {
   const Stub = () => null;

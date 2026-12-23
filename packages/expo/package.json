@@ -1,6 +1,6 @@
 {
   "name": "@vitrinka/expo",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "vitrinka toolkit for Expo apps \u2014 the journey recorder: capture manual-testing sessions (screenshots, interactions, network, notes) straight into vitrinka boards.",
   "license": "Elastic-2.0",
   "repository": {
@@ -19,6 +19,14 @@
     "./recorder": {
       "types": "./build/typescript/src/recorder/index.d.ts",
       "default": "./build/module/recorder/index.js"
+    },
+    "./recorder/core": {
+      "types": "./build/typescript/src/recorder/core.d.ts",
+      "default": "./build/module/recorder/core.js"
+    },
+    "./recorder/host": {
+      "types": "./build/typescript/src/recorder/host/index.d.ts",
+      "default": "./build/module/recorder/host/index.js"
     },
     "./recorder/storage": {
       "types": "./build/typescript/src/recorder/storage/index.d.ts",
@@ -84,10 +92,34 @@
     "react-native-view-shot": ">=3"
   },
   "peerDependenciesMeta": {
-    "react-native-mmkv": {
+    "expo": {
+      "optional": true
+    },
+    "expo-constants": {
+      "optional": true
+    },
+    "expo-file-system": {
       "optional": true
     },
     "expo-router": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-keyboard-controller": {
+      "optional": true
+    },
+    "react-native-mmkv": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
+    },
+    "react-native-view-shot": {
       "optional": true
     }
   },

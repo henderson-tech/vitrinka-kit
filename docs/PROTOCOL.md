@@ -38,7 +38,10 @@ see [`packages/link`](../packages/link)) or, for unattended builds, an
 admin-minted recorder key baked into the build. The packages never inspect
 the token, they only send it as the bearer — the web recorder with
 `credentials: omit` so no cookie ever rides along. A 401 forgets a linked
-token.
+token. An Expo recorder whose host app configured the server
+(`configureRecorder`) sends that app's token, or none when the address itself
+authenticates, never a linked one; through a 401 it keeps the recording and
+its undelivered tail until the host configures a new address or token.
 
 The **macOS recorder** (`packages/macos`, the Swift package
 `VitrinkaRecorder`) uses the same token kinds: `VITRINKA_RECORDER_TOKEN` in
@@ -94,6 +97,13 @@ Only during a session you explicitly start:
   enabled build, capture runs only between you pressing record and stop (or
   a machine-driven session started over the Expo devtools channel, shown by
   a visible HUD indicator).
+- **Expo recorder driven by its host app** (`@vitrinka/expo/recorder/host` and
+  `/recorder/core`): in every build of an app that imports it, production
+  included. It is inert until the app names a server and starts a recording
+  from its own UI; capture runs only between that start and the stop, and a
+  recording a restart interrupted resumes when the app installs the recorder
+  again. The server may be the app's own, forwarding to vitrinka. Showing that
+  a recording runs is the host's duty; `RecorderPill` does it.
 - **Browser extension**: capture runs only in tabs matching the project's
   configured domains, only while a session you started is live. The popup
   always shows the recording state.
@@ -143,6 +153,14 @@ Only during a session you explicitly start:
 | Network | method, URL, status, duration, capped request/response headers + bodies (redacted) | API calls incl. headers + bodies (via CDP) | fetch + XHR: method, URL, status, duration, capped request/response headers + bodies (redacted); never the recorder's own uploads | none |
 | Console | errors/warnings | errors | `console.error`, uncaught errors, unhandled rejections | unified-log error and fault entries of the app's own subsystems (its bundle id and app id; `Logger.warning` writes at error level, so the host's warnings count), plus subsystems and `NSLog` text prefixes the host names; never framework lines without a subsystem, never the recorder's `dev.vitrinka.recorder`; a line repeated within 60 s is sent once plus one `repeats: N` summary; at most 200 per session, then one `capped` entry; 8 KiB each |
 | Notes | notes you type in the HUD | notes you type in the popup | notes and element/region annotations you type in the HUD, and images you attach to them (below) | notes and region annotations you type in the HUD (no attachments yet) |
+
+Every Expo session's create carries `app` (the app id), `title`,
+`meta.recorder` (`vitrinka-expo/1`, or the host's own name), `meta.platform`,
+`meta.appVersion` and, on a machine-driven run, `meta.driver`. A native
+recorder may also send `project` and `environment`, as the web recorder does:
+the server honours an explicit project over the one its app-id rule resolves.
+Under the host entry a keyframe is the app's whole screen, native modals
+included; under `@vitrinka/expo/recorder` it is the recorder's root view.
 
 Every web session's create carries `meta.recorder` (`web/<version>`),
 `meta.platform` (`web`), `meta.userAgent`, `meta.appVersion` when the host

@@ -15,20 +15,6 @@ const script: { eventsError: number | null; tagsError: number | null } = {
   tagsError: null,
 };
 
-mock.module('expo-constants', () => ({
-  default: { expoConfig: { ios: { bundleIdentifier: 'com.example.app.dev' }, version: '9.9.9' } },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async () => undefined,
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
-
 /** Transport that records WHEN each call happened, relative to the shot settle. */
 const api = mock(async (_method: string, path: string, body?: unknown) => {
   if (path.endsWith('/events')) {
@@ -498,6 +484,14 @@ describe('startSession lane + tagging', () => {
     expect(calls).not.toContain('tags');
     expect(queue.getState()?.driver).toBeUndefined();
     expect(queue.getState()?.environment).toBe('development');
+  });
+
+  it('two starts at once share one recording', async () => {
+    queue.setState(null);
+    const [a, b] = await Promise.all([session.startSession(), session.startSession()]);
+    const creates = api.mock.calls.filter(([method, path]) => method === 'POST' && path === '/api/v1/sessions');
+    expect(creates).toHaveLength(1);
+    expect(b.sessionId).toBe(a.sessionId);
   });
 
   it('a machine-driven start rides the sim lane and carries the ai tag', async () => {

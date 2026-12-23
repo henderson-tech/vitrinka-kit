@@ -13,18 +13,18 @@
  *   verdict (404/done/deleted/permanent rejection) freezes capture, and Stop
  *   on a dead session completes locally instead of draining into a void.
  */
-import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-
 import type { SessionDone } from '../protocol';
-import { api, fetchPolicy, permanentStatus, VitrinkaApiError } from './api';
+import { api, fetchPolicy } from './api';
 import { eventRoute, setRedactionPolicy } from './capture/redact';
 import type { HeldShot } from './capture/shot';
+import { recorderConfig } from './config';
+import { requirePlatform } from './platform';
 import {
   armReconcile,
   capturesSettled,
   disarmReconcile,
   drainBuffer,
+  finalVerdict,
   getState,
   idleMs,
   pushEvent,
@@ -34,6 +34,7 @@ import {
   resetQueues,
   type SessionState,
   setState,
+  timersHalted,
 } from './queue';
 
 // Re-exported so callers keep a single import site; the definitions live in the
@@ -45,30 +46,15 @@ import { notify } from './state';
 // Wire shape from ../protocol, re-exported for existing callers.
 export type { SessionDone } from '../protocol';
 
-/**
- * The app id vitrinka resolves project+environment from.
- *
- * The bundle id is the default, but it cannot identify every lane: a
- * TestFlight-style profile may deliberately build the PRODUCTION bundle id
- * (it wants the prod identity + associated domains) — and that is also the
- * real store app's id, so its sessions would be indistinguishable from a
- * production build's. Profiles that need their own lane set
- * `EXPO_PUBLIC_VITRINKA_APP_ID` (e.g. `com.example.app.testflight`) and it
- * wins over the bundle id.
- */
+/** The app id vitrinka resolves project+environment from. */
 function appId(): string {
-  const explicit = process.env.EXPO_PUBLIC_VITRINKA_APP_ID;
-  if (explicit) return explicit;
-  const bundled =
-    Platform.OS === 'ios'
-      ? Constants.expoConfig?.ios?.bundleIdentifier
-      : Constants.expoConfig?.android?.package;
-  if (!bundled) {
-    // Loud rather than a silent wrong lane: without an id the server cannot
+  const { id } = requirePlatform().app;
+  if (!id && !recorderConfig().project) {
+    // Loud rather than a silent wrong lane: with neither, the server cannot
     // resolve a project, and every session would land in a fallback bucket.
-    console.warn('vitrinka: no bundle id resolvable — set EXPO_PUBLIC_VITRINKA_APP_ID');
+    console.warn('vitrinka: no app id resolvable — set EXPO_PUBLIC_VITRINKA_APP_ID, or name a project');
   }
-  return bundled ?? 'unknown.app';
+  return id || 'unknown.app';
 }
 
 /**
@@ -129,8 +115,8 @@ export function elapsedOf(rec: SessionState | null): number {
 export interface StartOptions {
   title?: string;
   /**
-   * Server lane (machine-run design). Omitted for a human start, so the app-id
-   * rule resolves the app's own lane as before; the control channel passes
+   * Server lane (machine-run design), over the configured one. Omitted for a
+   * human start, so that one, or the app-id rule, resolves the app's own lane as before; the control channel passes
    * "sim". `POST /sessions` honours an explicit environment OVER the app rule.
    */
   environment?: string;
@@ -142,11 +128,25 @@ export interface StartOptions {
   idleStopMs?: number;
 }
 
-export async function startSession(opts: StartOptions = {}): Promise<SessionState> {
+let starting: Promise<SessionState> | null = null;
+
+export function startSession(opts: StartOptions = {}): Promise<SessionState> {
+  // Single-flight, like stopSession: the HUD's and the host's own button must
+  // not open two sessions, of which only the later one is ever stopped.
+  starting ??= startOnce(opts).finally(() => {
+    starting = null;
+  });
+  return starting;
+}
+
+async function startOnce(opts: StartOptions): Promise<SessionState> {
   // The safe defaults apply from the first captured byte; the workspace
   // policy (fetched in parallel with the create — fetchPolicy never rejects)
   // can only ADD rules or, self-host only, fullFidelity.
   setRedactionPolicy(null);
+  const { app } = requirePlatform();
+  const { project, environment: lane } = recorderConfig();
+  const environment = opts.environment || lane;
   const policyPromise = fetchPolicy();
   const ses = await api<{
     id: string;
@@ -156,13 +156,14 @@ export async function startSession(opts: StartOptions = {}): Promise<SessionStat
   }>('POST', '/api/v1/sessions', {
     app: appId(),
     title: opts.title || '',
-    // Only sent when the caller asked for a specific lane — an empty string
-    // would NOT fall through to the app rule, it would be a blank environment.
-    ...(opts.environment ? { environment: opts.environment } : {}),
+    // Only sent when named — an empty string would NOT fall through to the app
+    // rule, it would be a blank project or environment.
+    ...(project ? { project } : {}),
+    ...(environment ? { environment } : {}),
     meta: {
-      recorder: 'vitrinka-expo/1',
-      platform: Platform.OS,
-      appVersion: Constants.expoConfig?.version,
+      recorder: app.recorder ?? 'vitrinka-expo/1',
+      platform: app.os,
+      appVersion: app.version,
       ...(opts.driver ? { driver: opts.driver } : {}),
     },
   });
@@ -259,7 +260,7 @@ export function armIdleStop(): void {
   disarmIdleStop();
   const rec = getState();
   const window = rec?.idleStopMs ?? 0;
-  if (!rec || window <= 0) return;
+  if (!rec || window <= 0 || timersHalted()) return;
   idleTimer = setInterval(() => {
     const live = getState();
     const w = live?.idleStopMs ?? 0;
@@ -363,7 +364,18 @@ export function addAnnotation(text: string, rect: ViewRect, held: HeldShot): voi
  * unreachable — the durable tail is NEVER deleted; capture freezes paused
  * and a later Stop finishes the job once online.
  */
-export async function stopSession(): Promise<SessionDone | null> {
+export function stopSession(): Promise<SessionDone | null> {
+  // Single-flight: a second Stop (the HUD's and the host's own button) joins
+  // the first, or it would clear a recording started right after it.
+  stopping ??= stopOnce().finally(() => {
+    stopping = null;
+  });
+  return stopping;
+}
+
+let stopping: Promise<SessionDone | null> | null = null;
+
+async function stopOnce(): Promise<SessionDone | null> {
   const rec = getState();
   if (!rec) return null;
   // Our own stop must not race the reconcile poll: between the PATCH below and
@@ -425,7 +437,7 @@ export async function stopSession(): Promise<SessionDone | null> {
   try {
     done = await api<SessionDone>('PATCH', `/api/v1/sessions/${rec.sessionId}`, { status: 'done' });
   } catch (e) {
-    if (e instanceof VitrinkaApiError && permanentStatus(e.status)) {
+    if (finalVerdict(e) !== null) {
       // Session deleted / auth revoked: retrying can never succeed —
       // complete the stop locally so the user isn't wedged.
       console.warn('vitrinka: stop rejected permanently — clearing local session', e);

@@ -79,7 +79,13 @@ function ctOf(h: Record<string, string> | undefined): string {
 
 /** Narrow a RequestInfo to its object form for property access. */
 function init0(input: RequestInfo | URL): object {
-  return typeof input === 'string' || input instanceof URL ? {} : input;
+  return typeof input === 'object' && input !== null ? input : {};
+}
+
+/** Never throws: a runtime may lack `URL`, and capture must not break a request. */
+function urlOf(input: RequestInfo | URL): string {
+  const { url, href } = init0(input) as { url?: unknown; href?: unknown };
+  return String(url ?? href ?? input);
 }
 
 function recordNet(payload: Record<string, unknown>): void {
@@ -301,6 +307,8 @@ export function __readBoundedTextForTests(clone: Response, headers: Headers) {
  */
 const PATCH_MARK = '__vitrinkaRecorderNetPatched';
 
+const noop = (): void => undefined;
+
 /** Per-XHR capture metadata, stashed on the instance between open() and loadend. */
 interface VtMeta {
   method: string;
@@ -308,15 +316,30 @@ interface VtMeta {
   reqHeaders?: Record<string, string>;
 }
 
-export function patchNetwork(): void {
-  const g = globalThis as typeof globalThis & { [PATCH_MARK]?: boolean };
-  if (g[PATCH_MARK]) return;
-  g[PATCH_MARK] = true;
+/**
+ * Patch what the runtime has of fetch and XHR. Returns the restore; a second
+ * call while patched returns the same one. A wrapper someone else put on top of
+ * ours stays in place, and ours goes inert under it.
+ */
+export function patchNetwork(): () => void {
+  const g = globalThis as typeof globalThis & { [PATCH_MARK]?: () => void };
+  if (g[PATCH_MARK]) return g[PATCH_MARK];
+  const undo = [patchFetch(), patchXhr()];
+  const restore = (): void => {
+    for (const fn of undo) fn();
+    if (g[PATCH_MARK] === restore) g[PATCH_MARK] = undefined;
+  };
+  g[PATCH_MARK] = restore;
+  return restore;
+}
 
+function patchFetch(): () => void {
   const origFetch = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (typeof origFetch !== 'function') return noop;
+  let live = true;
+  const patched = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!live) return origFetch(input, init);
+    const url = urlOf(input);
     // Not recording (or recorder's own traffic) → pass straight through: no
     // clone, no body read, zero added cost.
     const origin = activeSessionId();
@@ -344,9 +367,9 @@ export function patchNetwork(): void {
         (async () => {
           // Re-check AFTER the await, and require the SAME session — the run may
           // have been paused/stopped meanwhile.
-          if (!stillCapturing(origin)) return;
+          if (!live || !stillCapturing(origin)) return;
           const resBody = clone ? await readBoundedBody(clone, headers) : undefined;
-          if (!stillCapturing(origin)) return;
+          if (!live || !stillCapturing(origin)) return;
           const rawReqHeaders = rawFetchReqHeaders(input, init);
           recordNet({
             method,
@@ -363,18 +386,26 @@ export function patchNetwork(): void {
       );
       return res;
     } catch (e) {
-      if (stillCapturing(origin)) {
+      if (live && stillCapturing(origin)) {
         recordNet({ method, url, error: String(e), ms: Date.now() - started, via: 'fetch' });
       }
       throw e;
     }
   };
+  globalThis.fetch = patched as typeof globalThis.fetch;
+  return () => {
+    live = false;
+    if (globalThis.fetch === patched) globalThis.fetch = origFetch;
+  };
+}
 
+function patchXhr(): () => void {
   const XHR = globalThis.XMLHttpRequest;
   // A runtime without XHR (or a stubbed one) must not take the recorder down —
   // patchNetwork() runs during provider mount, so a throw here would break the
   // whole app tree, not just capture.
-  if (!XHR?.prototype) return;
+  if (!XHR?.prototype) return noop;
+  let live = true;
   const origOpen = XHR.prototype.open;
   const origSend = XHR.prototype.send;
 
@@ -405,15 +436,16 @@ export function patchNetwork(): void {
     body?: Parameters<XMLHttpRequest['send']>[0],
   ) {
     const meta = (this as XMLHttpRequest & { __vt?: VtMeta }).__vt;
-    const origin = activeSessionId();
+    const origin = live ? activeSessionId() : null;
     if (meta && !isVitrinkaUrl(meta.url) && origin !== null) {
       const started = Date.now();
       this.addEventListener('loadend', () => {
         // Re-check at COMPLETION, and require the SAME session: a pause/stop
         // mid-flight means no event is recorded (so reading responseText would
         // be waste), and a request that outlives its session must
-        // not be attributed to the next one.
-        if (!stillCapturing(origin)) return;
+        // not be attributed to the next one. Nor may one that outlives this
+        // patch be recorded at all: its recording may still be stored.
+        if (!live || !stillCapturing(origin)) return;
         let rawResHeaders: Record<string, string> | undefined;
         try {
           rawResHeaders = parseRawHeaders(this.getAllResponseHeaders());
@@ -443,5 +475,14 @@ export function patchNetwork(): void {
       });
     }
     return origSend.call(this, body);
+  };
+
+  const { open, setRequestHeader, send } = XHR.prototype;
+  return () => {
+    live = false;
+    const proto = XHR.prototype;
+    if (proto.open === open) proto.open = origOpen;
+    if (proto.setRequestHeader === setRequestHeader) proto.setRequestHeader = origSetHeader;
+    if (proto.send === send) proto.send = origSend;
   };
 }
