@@ -202,7 +202,7 @@ export function RecorderHud({
 
   const clear = inset.bottom - M;
   /** How far an open keyboard has a dock on a bottom spot raised; `lift` below, as a number. */
-  const liftNow = () => Math.min(0, clear - keyboardInset - (Keyboard.metrics()?.height ?? 0));
+  const liftNow = () => (hold ? 0 : Math.min(0, clear - keyboardInset - (Keyboard.metrics()?.height ?? 0)));
   /** `from` is where the dock is SEEN. */
   const moveTo = (next: Place, from?: Rect) => {
     const view = { w: win.width, h: win.height };
@@ -244,6 +244,8 @@ export function RecorderHud({
   };
   const seenRef = useRef(seenAt);
   seenRef.current = seenAt;
+  const liftRef = useRef(liftNow);
+  liftRef.current = liftNow;
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -257,8 +259,10 @@ export function RecorderHud({
         onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: g.dy }),
         onPanResponderRelease: (_, g) => {
           const from = seenRef.current(g.dx, g.dy);
-          const view = { w: win.width, h: win.height };
-          moveRef.current(settle(from, { x: g.vx * 1000, y: g.vy * 1000 }, view, inset), from);
+          // The bottom row is where the keyboard has raised it; a tucked tab stays a share of the window.
+          const view = { w: win.width, h: win.height + liftRef.current() };
+          const next = settle(from, { x: g.vx * 1000, y: g.vy * 1000 }, view, inset);
+          moveRef.current('tuck' in next ? { ...next, y: (next.y * view.h) / win.height } : next, from);
         },
         // Taken away mid-drag (a system gesture): spring back to where it rested.
         onPanResponderTerminate: (_, g) => moveRef.current(placeRef.current, seenRef.current(g.dx, g.dy)),
