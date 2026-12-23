@@ -69,6 +69,7 @@ export function RecorderPill({
   onStop,
   topInset,
   bottomInset,
+  keyboardInset,
 }: {
   labels: RecorderLabels;
   /**
@@ -76,15 +77,20 @@ export function RecorderPill({
    * first. Return the promise and the controls stay disabled until it settles.
    */
   onStop: () => void | Promise<void>;
-  /** Points from the window's top to keep clear, when more than the safe area (a header). */
+  /** Points from the window's top the pill keeps clear, when more than the safe area (a header). */
   topInset?: number;
-  /** Points from the window's bottom to keep clear, when more than the safe area (a tab bar). */
+  /**
+   * Points from the window's bottom the pill keeps clear, when more than the safe area (a tab
+   * bar). The sheets it opens lie over that space, as an app's own would.
+   */
   bottomInset?: number;
+  /** Points the pill keeps clear above an open keyboard (an input bar that rises with it). */
+  keyboardInset?: number;
 }) {
   return (
     <>
       <AnnotateOverlay labels={labels} topInset={topInset} />
-      <RecorderHud labels={labels} onStop={onStop} topInset={topInset} bottomInset={bottomInset} />
+      <RecorderHud labels={labels} onStop={onStop} topInset={topInset} bottomInset={bottomInset} keyboardInset={keyboardInset} />
     </>
   );
 }

@@ -111,6 +111,7 @@ export function RecorderHud({
   onStop,
   topInset = 0,
   bottomInset = 0,
+  keyboardInset = 0,
   extras,
 }: {
   labels: RecorderLabels;
@@ -118,6 +119,7 @@ export function RecorderHud({
   onStop: () => void | Promise<void>;
   topInset?: number;
   bottomInset?: number;
+  keyboardInset?: number;
   extras?: (hud: { openMenu: () => void; closeSheet: () => void }) => HudExtras;
 }) {
   const [, setTick] = useState(0);
@@ -285,11 +287,16 @@ export function RecorderHud({
   const keyboard = useKeyboardAnimation();
   const ride = useRef(new Animated.Value(rides ? 1 : 0)).current;
   useEffect(() => ride.setValue(rides ? 1 : 0), [ride, rides]);
-  const lift = useMemo(
-    // The keyboard covers the home indicator, whose inset the dock already keeps clear.
-    () => Animated.multiply(ride, Animated.add(keyboard.height, Animated.multiply(keyboard.progress, safe.bottom))),
-    [keyboard.height, keyboard.progress, ride, safe.bottom],
-  );
+  const clear = inset.bottom - M;
+  const lift = useMemo(() => {
+    // The keyboard covers what `bottomInset` keeps clear, so of that nothing is owed above it, only
+    // `keyboardInset`. A keyboard lower than the dock already is leaves it where it rests.
+    const overKeyboard = Animated.add(keyboard.height, Animated.multiply(keyboard.progress, clear - keyboardInset));
+    return Animated.multiply(
+      ride,
+      overKeyboard.interpolate({ inputRange: [-1, 0], outputRange: [-1, 0], extrapolateLeft: 'extend', extrapolateRight: 'clamp' }),
+    );
+  }, [keyboard.height, keyboard.progress, ride, clear, keyboardInset]);
 
   if (idle && !own?.idle) return null;
 

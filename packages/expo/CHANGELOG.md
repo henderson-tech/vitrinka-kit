@@ -28,7 +28,12 @@
 - **The HUD rides the keyboard** from its bottom spots, so a recording can be
   stopped or marked while the app is typed in. `bottomInset` on the host's
   `RecorderPill` keeps it clear of a tab bar, as `topInset` does for a header,
-  and its sheets no longer let the page show through their text.
+  and `keyboardInset` of an input bar above the keyboard. Its sheets no longer
+  let the page show through their text.
+- Two starts at once open one session, not two of which one never ends.
+- The app's own requests to the server's origin are captured; only the
+  recorder's API is left out. A request still in flight when capture is taken
+  off is no longer recorded.
 - `@vitrinka/expo/recorder` keeps its props, gate and strip.
 
 ## 0.2.3
