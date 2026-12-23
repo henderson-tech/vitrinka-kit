@@ -15,20 +15,6 @@ const script: { eventsError: number | null; tagsError: number | null } = {
   tagsError: null,
 };
 
-mock.module('expo-constants', () => ({
-  default: { expoConfig: { ios: { bundleIdentifier: 'com.example.app.dev' }, version: '9.9.9' } },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async () => undefined,
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
-
 /** Transport that records WHEN each call happened, relative to the shot settle. */
 const api = mock(async (_method: string, path: string, body?: unknown) => {
   if (path.endsWith('/events')) {

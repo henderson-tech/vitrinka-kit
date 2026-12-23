@@ -6,7 +6,7 @@
  *   opt-in) replaces chrome.storage.local: reads/writes complete in one JS
  *   tick, so the extension's async mutex is unnecessary. Only flush() needs single-flight guarding
  *   (its POST is async) and it removes exactly the sent seqs on return.
- * - Failed shot uploads persist as files on disk (documentDirectory) with a
+ * - Failed shot uploads persist as files on disk (platform.files) with a
  *   small pendIdx in the KV store — session-bound, retried oldest-first AHEAD of the
  *   event flush, keeping their originally allocated seq (gap-fill).
  * - A permanent server verdict (4xx minus 408/429) drops the item loudly;
@@ -21,17 +21,11 @@
  *   server confirmed it holds everything this recorder allocated, not
  *   merely "my last POST returned 200".
  */
-import {
-  deleteAsync,
-  documentDirectory,
-  getInfoAsync,
-  makeDirectoryAsync,
-  moveAsync,
-} from 'expo-file-system/legacy';
-
 import type { RecorderEvent } from '../protocol';
 import { api, permanentStatus, uploadShot, VitrinkaApiError } from './api';
-import { getRecorderStorage } from './storage';
+import { awaitsNewCredential } from './config';
+import { requirePlatform } from './platform';
+import { getRecorderStorage, hasRecorderStorage } from './storage';
 import { notify } from './state';
 
 const FLUSH_MS = 2000;
@@ -75,8 +69,6 @@ export const RECONCILE_MS = 10_000;
 // Health thresholds (extension D4): quiet until one of these trips.
 const OFFLINE_AFTER_MS = 15_000;
 const BACKLOG_ITEMS = 40;
-
-export const PEND_DIR = `${documentDirectory}vitrinka-recorder/`;
 
 // Durable KV behind the pluggable driver (./storage) — synchronous by
 // contract, file-system-backed by default, MMKV via the storage-mmkv subpath.
@@ -142,6 +134,12 @@ interface PendingShot {
   fileUri: string;
 }
 
+/** The status of a verdict retrying can never change, else null. */
+export function finalVerdict(e: unknown): number | null {
+  if (!(e instanceof VitrinkaApiError)) return null;
+  return permanentStatus(e.status) && !awaitsNewCredential(e.status) ? e.status : null;
+}
+
 function readJson<T>(key: string, fallback: T): T {
   const raw = kv().getString(key);
   if (!raw) return fallback;
@@ -169,7 +167,12 @@ let recCache: SessionState | null | undefined;
  * form deliberately.
  */
 export function getState(): SessionState | null {
-  if (recCache === undefined) recCache = readJson<SessionState | null>('rec', null);
+  if (recCache === undefined) {
+    // Nothing can be stored before a store exists: a host may report a route or
+    // read the status before it configures one.
+    if (!hasRecorderStorage()) return null;
+    recCache = readJson<SessionState | null>('rec', null);
+  }
   return recCache;
 }
 
@@ -188,6 +191,28 @@ export function setState(rec: SessionState | null): void {
  * events captured in the last PERSIST_DEBOUNCE_MS before a hard app kill.
  */
 const PERSIST_DEBOUNCE_MS = 700;
+
+/**
+ * Uninstalled: no timer may be armed, also not by work that was in flight. A
+ * recording stays stored and events still append, straight to disk.
+ */
+let halted = false;
+
+export function timersHalted(): boolean {
+  return halted;
+}
+
+export function resumeTimers(): void {
+  halted = false;
+}
+
+export function haltTimers(): void {
+  halted = true;
+  persistBuffer();
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = null;
+  disarmReconcile();
+}
 
 let bufferCache: RecorderEvent[] | undefined;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -218,6 +243,7 @@ function persistBuffer(): void {
 
 /** Mark the buffer dirty; storage catches up within PERSIST_DEBOUNCE_MS. */
 function schedulePersist(): void {
+  if (halted) return persistBuffer();
   if (persistTimer) return;
   persistTimer = setTimeout(() => {
     persistTimer = null;
@@ -239,6 +265,7 @@ function setPendIdx(idx: PendingShot[]): void {
 }
 
 export function queuedCount(): number {
+  if (!hasRecorderStorage()) return 0;
   return getBuffer().length + getPendIdx().length;
 }
 
@@ -372,7 +399,7 @@ export async function reconcile(): Promise<void> {
 let reconcileTimer: ReturnType<typeof setInterval> | null = null;
 
 export function armReconcile(): void {
-  if (reconcileTimer) return;
+  if (halted || reconcileTimer) return;
   reconcileTimer = setInterval(() => {
     void reconcile();
   }, RECONCILE_MS);
@@ -381,11 +408,6 @@ export function armReconcile(): void {
 export function disarmReconcile(): void {
   if (reconcileTimer) clearInterval(reconcileTimer);
   reconcileTimer = null;
-}
-
-export async function ensurePendDir(): Promise<void> {
-  const info = await getInfoAsync(PEND_DIR);
-  if (!info.exists) await makeDirectoryAsync(PEND_DIR, { intermediates: true });
 }
 
 /** Allocate a seq without emitting an event (shot uploads name blobs by seq). */
@@ -443,8 +465,12 @@ export async function capturesSettled(deadlineMs = CAPTURES_SETTLE_MS): Promise<
   while (inFlightCaptures.size > 0 && guard++ < 50) {
     const remaining = deadlineMs - (Date.now() - t0);
     if (remaining <= 0) break;
-    const timeout = new Promise<void>((res) => setTimeout(res, remaining));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((res) => {
+      timer = setTimeout(res, remaining);
+    });
     await Promise.race([Promise.allSettled([...inFlightCaptures]), timeout]);
+    clearTimeout(timer);
   }
   if (inFlightCaptures.size > 0) {
     // EVICT the stragglers. Leaving them registered made one never-settling
@@ -557,7 +583,7 @@ export async function queuePendingShot(item: PendingShot): Promise<void> {
   while (idx.length > MAX_PENDING) {
     const drop = idx.shift();
     console.warn(`vitrinka: pending upload queue full — dropped shot seq ${drop?.seq}`);
-    if (drop) await deleteAsync(drop.fileUri, { idempotent: true });
+    if (drop) await requirePlatform().files.remove(drop.fileUri);
   }
   setPendIdx(idx);
 }
@@ -580,7 +606,7 @@ async function drainPending(limit = 5): Promise<boolean> {
     if (!rec || item.sessionId !== rec.sessionId) {
       console.warn(`vitrinka: dropping shot seq ${item.seq} from ended session ${item.sessionId}`);
       gone.add(item.seq);
-      await deleteAsync(item.fileUri, { idempotent: true });
+      await requirePlatform().files.remove(item.fileUri);
       continue;
     }
     try {
@@ -598,12 +624,13 @@ async function drainPending(limit = 5): Promise<boolean> {
       });
       noteSync();
       gone.add(item.seq);
-      await deleteAsync(item.fileUri, { idempotent: true });
+      await requirePlatform().files.remove(item.fileUri);
     } catch (e) {
-      if (e instanceof VitrinkaApiError && permanentStatus(e.status)) {
-        console.warn(`vitrinka: shot seq ${item.seq} rejected permanently (${e.status}) — dropped`);
+      const verdict = finalVerdict(e);
+      if (verdict !== null) {
+        console.warn(`vitrinka: shot seq ${item.seq} rejected permanently (${verdict}) — dropped`);
         gone.add(item.seq);
-        await deleteAsync(item.fileUri, { idempotent: true });
+        await requirePlatform().files.remove(item.fileUri);
         continue;
       }
       noteFailure(e);
@@ -618,7 +645,7 @@ async function drainPending(limit = 5): Promise<boolean> {
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function scheduleFlush(): void {
-  if (flushTimer) return;
+  if (halted || flushTimer) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
     void flush();
@@ -694,13 +721,14 @@ async function flushInner(): Promise<boolean> {
   try {
     await api('POST', `/api/v1/sessions/${rec.sessionId}/events`, { events: batch });
   } catch (e) {
-    if (e instanceof VitrinkaApiError && permanentStatus(e.status)) {
+    const verdict = finalVerdict(e);
+    if (verdict !== null) {
       // A verdict retrying can never fix (revoked token, deleted session):
       // terminal for the whole session, not just this batch — dropping the
       // batch and carrying on would silently record into a void (extension
       // D9; supersedes an earlier per-batch drop). The buffer
       // is kept for Stop to settle.
-      markSessionDead(`server rejected this session (${e.status})`);
+      markSessionDead(`server rejected this session (${verdict})`);
       return false;
     }
     // Transient: keep the buffer; the next event (or stop) retries. Losing
@@ -745,9 +773,8 @@ export async function drainBuffer(deadlineMs = 60000): Promise<boolean> {
 export async function resetQueues(): Promise<void> {
   setBuffer([]);
   const idx = getPendIdx();
-  for (const p of idx) await deleteAsync(p.fileUri, { idempotent: true });
+  for (const p of idx) await requirePlatform().files.remove(p.fileUri);
   setPendIdx([]);
-  await ensurePendDir();
 }
 
 /**
@@ -755,6 +782,7 @@ export async function resetQueues(): Promise<void> {
  * suites cannot leak a scheduled 2s flush into each other.
  */
 export function __resetForTests(): void {
+  halted = false;
   if (persistTimer) {
     clearTimeout(persistTimer);
     persistTimer = null;
@@ -807,10 +835,7 @@ export function __dropCachesForTests(): void {
   serverMaxSeq = -1;
 }
 
-/** Move a tmpfile into the pending dir so it survives cache purges. */
+/** Move a tmpfile into durable storage so it survives cache purges. */
 export async function persistShotFile(tmpUri: string, seq: number): Promise<string> {
-  await ensurePendDir();
-  const dest = `${PEND_DIR}pend-${seq}.jpg`;
-  await moveAsync({ from: tmpUri, to: dest });
-  return dest;
+  return requirePlatform().files.keep(tmpUri, `pend-${seq}.jpg`);
 }

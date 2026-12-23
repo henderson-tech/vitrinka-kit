@@ -6,8 +6,10 @@
  * delivery-ack bookkeeping stays race-free. Any driver plugged in here MUST be
  * synchronous.
  *
- * The default driver persists through expo-file-system's modern `File` API
- * (synchronous by design, available everywhere expo is) — zero extra installs.
+ * On Expo the default driver persists through expo-file-system's modern `File`
+ * API (synchronous by design, available everywhere expo is) — zero extra
+ * installs. It arrives with the Expo platform (../expo-platform), so this
+ * module imports nothing native; other platforms configure their own driver.
  * Apps that prefer MMKV plug in the driver from
  * `@vitrinka/expo/recorder/storage-mmkv`, which keeps `react-native-mmkv` an
  * optional peer: it is only resolved when that subpath is imported.
@@ -17,6 +19,9 @@
  * per second at most, at KB sizes.
  */
 
+import { recorderPlatform } from '../platform';
+
+/** Keys are not namespaced (`rec`, `buffer`, …): give the recorder its own store. */
 export interface RecorderStorage {
   /** Read a value; null/undefined when the key was never written. */
   getString(key: string): string | null | undefined;
@@ -45,14 +50,15 @@ export function configureRecorderStorage(driver: RecorderStorage): void {
 
 let used = false;
 
-/** The active driver; lazily falls back to the file-system driver. */
+/** Is there a store to read, configured or the platform's default? */
+export function hasRecorderStorage(): boolean {
+  return current !== null || recorderPlatform()?.storage !== undefined;
+}
+
+/** The active driver; falls back to the platform's default on first use. */
 export function getRecorderStorage(): RecorderStorage {
-  if (!current) {
-    // Deferred require keeps the fs driver out of the bundle when an app
-    // configured its own driver (and out of test runs that inject memory).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    current = (require('./storage-file') as typeof import('./storage-file')).fileRecorderStorage();
-  }
+  current ??= recorderPlatform()?.storage?.() ?? null;
+  if (!current) throw new Error('vitrinka: configureRecorderStorage() must run first');
   used = true;
   return current;
 }

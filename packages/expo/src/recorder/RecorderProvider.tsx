@@ -1,5 +1,5 @@
 /**
- * Recorder root — mounted ONLY via the __DEV__ gate in index.tsx.
+ * Recorder root — mounted ONLY via the env gate in index.tsx.
  *
  * Wraps the app in a capture-phase responder View (design decision): it
  * OBSERVES every touch (coords + current route) and always returns false,
@@ -15,26 +15,17 @@
  * redaction engine (`eventRoute`).
  */
 import { type ReactNode, useEffect, useRef } from 'react';
-import { AppState, type GestureResponderEvent, View } from 'react-native';
+import { View } from 'react-native';
 
-import { patchConsole } from './capture/console';
-import { patchNetwork } from './capture/net';
-import { pressLabel } from './capture/press';
-import { eventRoute, setSanitizeUrl } from './capture/redact';
-import { setShotRoot, shoot } from './capture/shot';
+import { setSanitizeUrl } from './capture/redact';
 import { useRecorderControl } from './control';
-import {
-  armReconcile,
-  flush,
-  getState,
-  persistNow,
-  pushEvent,
-  reconcile,
-  scheduleFlush,
-} from './queue';
+import { installBuildDefaults } from './expo-defaults';
+import { setShotRoot } from './expo-platform';
+import { installRecorder, recordRoute } from './install';
 import { installUnauthorizedHandler } from './link';
-import { armIdleStop, recoverRedactionPolicy } from './session';
-import { setCurrentRoute } from './state';
+import { observeTouch, watchAppState } from './native-events';
+
+installBuildDefaults();
 
 /** Where the recorder believes the user is; see the header for the mapping. */
 export interface RecorderRoute {
@@ -70,82 +61,28 @@ export function RecorderProvider({
   const lane = route?.lane ?? 'root';
 
   useEffect(() => {
-    patchNetwork();
-    patchConsole();
     setShotRoot(rootRef);
-    // An app restart mid-outage keeps the durable tail — kick a drain. A
-    // recording recovered from storage also needs its reconcile poll re-armed
-    // (intervals do not survive a JS reload).
-    scheduleFlush();
-    if (getState()) {
-      // A JS reload dropped the in-memory rule set — re-apply the session's
-      // policy before anything captures, and re-FETCH it if the start-time
-      // fetch never settled (its promise died with the old runtime).
-      recoverRedactionPolicy();
-      armReconcile();
-    }
-    // A recovered recording also lost its idle timer. This recovery belongs
-    // to the recorder lifecycle, including Release builds without Metro.
-    armIdleStop();
-    // Backgrounding is the moment before an OS kill: force the debounced buffer
-    // to disk so the tail is never only in memory.
-    //
-    // 'inactive' gets the DISK write only. On iOS it fires for every Control
-    // Center pull, notification banner, incoming call and app-switcher peek, so
-    // kicking a network upload there would fire constantly during normal use
-    //. Only a real 'background' transition uploads.
+    // Never uninstalled: a root that remounts (Strict Mode, a keyed layout)
+    // must not interrupt the recording or its uploads.
+    installRecorder();
     const off401 = installUnauthorizedHandler();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'inactive') {
-        persistNow();
-      } else if (state === 'background') {
-        persistNow();
-        void flush();
-      } else if (state === 'active') {
-        // RN timers are suspended in the background: catch the queue and the
-        // server-truth poll up as soon as the tester returns.
-        if (getState()) {
-          void flush();
-          void reconcile();
-        }
-      }
-    });
+    const offAppState = watchAppState();
     return () => {
-      sub.remove();
+      offAppState();
       off401();
     };
   }, []);
 
   useEffect(() => {
-    setCurrentRoute(pathname, lane);
-    const r = eventRoute();
-    pushEvent('nav', { route: r.tabHost }, r);
-    void shoot('nav');
+    recordRoute({ pathname, lane });
   }, [pathname, lane]);
-
-  const onTouchCapture = (e: GestureResponderEvent): boolean => {
-    const text = pressLabel(e);
-    const r = eventRoute();
-    pushEvent(
-      'click',
-      {
-        x: Math.round(e.nativeEvent.pageX),
-        y: Math.round(e.nativeEvent.pageY),
-        route: r.tabHost,
-        ...(text ? { text } : {}),
-      },
-      r,
-    );
-    void shoot('touch');
-    return false; // never claim the touch
-  };
 
   return (
     <View
       ref={rootRef}
       collapsable={false}
       style={{ flex: 1 }}
-      onStartShouldSetResponderCapture={onTouchCapture}
+      onStartShouldSetResponderCapture={observeTouch}
     >
       {__DEV__ ? <RecorderDevToolsControl /> : null}
       {children}

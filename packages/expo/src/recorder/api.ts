@@ -1,41 +1,35 @@
 /**
- * Vitrinka API client for the journey recorder (dev-only module).
+ * Vitrinka API client for the journey recorder.
  *
  * Ingest contract, shared with the web recorder and the browser extension:
- *   POST  /api/v1/sessions            {app, title, meta}  → session
+ *   POST  /api/v1/sessions            {app, title, project?, environment?, meta}  → session
  *   POST  /api/v1/sessions/:id/events {events: [...]}
  *   POST  /api/v1/sessions/:id/shot?seq=N   (image body)
  *   PATCH /api/v1/sessions/:id        {status: recording|paused|done}
  *
- * The recorder is ENABLED by `EXPO_PUBLIC_VITRINKA_URL` alone (baked at build
- * time). It AUTHENTICATES with a linked `vkr_` token — the device link the
- * tester completes from the pill (`@vitrinka/link`), stored through the
- * recorder storage driver under `vitrinka.recorder.link` — or, for
- * unattended builds (CI, machine-driven runs), `EXPO_PUBLIC_VITRINKA_TOKEN`
- * holding an admin-minted `vkr_` recorder key — never a workspace token. Both
- * are ingest-only; the env token wins when set. A 401 from any door means
- * the token is dead: the link is forgotten and the recorder returns to its
- * unlinked state.
+ * Address and credential come from ./config. A host that called
+ * `configureRecorder()` authenticates with its own token, or with the address
+ * alone. The env-gated entry bakes `EXPO_PUBLIC_VITRINKA_URL` and authenticates
+ * with a linked `vkr_` token — the device link the tester completes from the
+ * pill (`@vitrinka/link`), stored through the recorder storage driver under
+ * `vitrinka.recorder.link` — or, for unattended builds (CI, machine-driven
+ * runs), `EXPO_PUBLIC_VITRINKA_TOKEN` holding an admin-minted `vkr_` recorder
+ * key — never a workspace token. Both are ingest-only; the baked token wins
+ * when set. There a 401 from any door means the token is dead: the link is
+ * forgotten and the recorder returns to its unlinked state.
  */
-import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import { isUnauthorized, type Linked } from '@vitrinka/link';
 
 import { VitrinkaApiError } from './api-status';
+import { isOwnUrl, recorderConfig } from './config';
+import { requirePlatform } from './platform';
 import { getRecorderStorage } from './storage';
-
-const BASE = (process.env.EXPO_PUBLIC_VITRINKA_URL ?? '').replace(/\/$/, '');
-const ENV_TOKEN = process.env.EXPO_PUBLIC_VITRINKA_TOKEN ?? '';
 
 /** Storage key of the linked token (`@vitrinka/link`). */
 export const LINK_KEY = 'vitrinka.recorder.link';
 
 export function vitrinkaBase(): string {
-  return BASE;
-}
-
-/** Enabled: a URL is baked. Auth is the link or the env token. */
-export function vitrinkaConfigured(): boolean {
-  return BASE !== '';
+  return recorderConfig().url;
 }
 
 export function readLink(): Linked | null {
@@ -57,18 +51,27 @@ export function clearLink(): void {
   getRecorderStorage().remove(LINK_KEY);
 }
 
-/** Something to authenticate with: the env token or a stored link. */
+/** Something to authenticate with: the host's own word, a baked token or a stored link. */
 export function vitrinkaLinked(): boolean {
-  return ENV_TOKEN !== '' || readLink() !== null;
+  return recorderConfig().byHost || hasEnvToken() || readLink() !== null;
 }
 
-/** The env token is explicit (unattended builds) and wins over a link. */
+/** The baked token is explicit (unattended builds) and wins over a link. */
 export function hasEnvToken(): boolean {
-  return ENV_TOKEN !== '';
+  return recorderConfig().token !== '';
 }
 
-function bearer(): string {
-  return ENV_TOKEN || readLink()?.token || '';
+/** A device link belongs to the server that minted it: a host's own never gets it. */
+function authorization(): Record<string, string> {
+  const { token, byHost } = recorderConfig();
+  if (byHost) return token ? { authorization: `Bearer ${token}` } : {};
+  return { authorization: `Bearer ${token || readLink()?.token || ''}` };
+}
+
+function baseUrl(): string {
+  const { url } = recorderConfig();
+  if (!url) throw new Error('vitrinka: configureRecorder() must name a server first');
+  return url;
 }
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -82,12 +85,12 @@ export function onUnauthorized(fn: () => void): () => void {
 }
 
 function reportStatus(status: number): void {
-  if (isUnauthorized(status)) unauthorizedHandler?.();
+  if (isUnauthorized(status) && !recorderConfig().byHost) unauthorizedHandler?.();
 }
 
 /** Recorder's own traffic — the network capture layer must skip it. */
 export function isVitrinkaUrl(url: string): boolean {
-  return BASE !== '' && url.startsWith(BASE);
+  return isOwnUrl(url);
 }
 
 // The status vocabulary lives in a native-import-free module so tests can
@@ -118,10 +121,10 @@ export async function api<T = Record<string, unknown>>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(BASE + path, {
+  const res = await fetch(baseUrl() + path, {
     method,
     headers: {
-      authorization: `Bearer ${bearer()}`,
+      ...authorization(),
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -140,13 +143,10 @@ export async function uploadShot(
   seq: number,
   fileUri: string,
 ): Promise<{ blobKey?: string }> {
-  const res = await uploadAsync(`${BASE}/api/v1/sessions/${sessionId}/shot?seq=${seq}`, fileUri, {
-    httpMethod: 'POST',
-    uploadType: FileSystemUploadType.BINARY_CONTENT,
-    headers: {
-      authorization: `Bearer ${bearer()}`,
-      'content-type': 'image/jpeg',
-    },
+  const res = await requirePlatform().upload({
+    url: `${baseUrl()}/api/v1/sessions/${sessionId}/shot?seq=${seq}`,
+    headers: { ...authorization(), 'content-type': 'image/jpeg' },
+    fileUri,
   });
   if (res.status < 200 || res.status >= 300) {
     reportStatus(res.status);

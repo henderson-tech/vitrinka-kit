@@ -5,6 +5,8 @@
  * subpaths so an app bundles exactly what it imports:
  *
  *   @vitrinka/expo/recorder               journey recorder (gate components)
+ *   @vitrinka/expo/recorder/host          the recorder driven by its host app
+ *   @vitrinka/expo/recorder/core          the same without React Native or Expo
  *   @vitrinka/expo/recorder/expo-router   route adapter for expo-router apps
  *   @vitrinka/expo/recorder/storage       storage driver configuration
  *   @vitrinka/expo/recorder/storage-mmkv  opt-in MMKV driver

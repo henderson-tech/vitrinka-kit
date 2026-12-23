@@ -12,10 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 // -- module mocks (must be registered before the SUT is imported) ------------
 
-const fsCalls: { deleted: string[]; moved: { from: string; to: string }[] } = {
-  deleted: [],
-  moved: [],
-};
+/** Files the queue removed. */
+let deleted: string[] = [];
 
 /**
  * Durable storage for the SUT: the package's own memory driver, injected
@@ -23,6 +21,7 @@ const fsCalls: { deleted: string[]; moved: { from: string; to: string }[] } = {
  * MMKV. rawStorage() reads/writes the SUT's store through the SAME driver
  * instance, which is what these durability tests need.
  */
+import { configureRecorderPlatform, type RecorderPlatform } from '../platform';
 import {
   __resetStorageForTests,
   configureRecorderStorage,
@@ -41,19 +40,18 @@ function rawStorage(): RecorderStorage {
 }
 
 
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async (uri: string) => {
-    fsCalls.deleted.push(uri);
+const platform: RecorderPlatform = {
+  app: { os: 'ios' },
+  window: () => ({ width: 390, height: 844, scale: 2 }),
+  capture: async () => null,
+  upload: async () => ({ status: 200, body: '{}' }),
+  files: {
+    keep: async (_tmp, name) => `/docs/${name}`,
+    remove: async (uri) => {
+      deleted.push(uri);
+    },
   },
-  moveAsync: async ({ from, to }: { from: string; to: string }) => {
-    fsCalls.moved.push({ from, to });
-  },
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
+};
 
 /** Scripted transport: each queued outcome applies to the next api()/upload. */
 type Outcome = { ok: true } | { ok: false; status: number };
@@ -156,8 +154,8 @@ beforeEach(async () => {
   transport.eventBatches = [];
   transport.shotSeqs = [];
   transport.gate = null;
-  fsCalls.deleted = [];
-  fsCalls.moved = [];
+  deleted = [];
+  configureRecorderPlatform(platform);
   queue.setState(liveSession());
   await queue.resetQueues();
 });
@@ -356,7 +354,7 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(0);
-    expect(fsCalls.deleted).toContain('/docs/vitrinka-recorder/pend-old.jpg');
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-old.jpg');
     expect(transport.shotSeqs).toEqual([]);
   });
 
@@ -372,7 +370,7 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(0);
-    expect(fsCalls.deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
+    expect(deleted).toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 
   it('keeps a pending shot on a transient upload failure', async () => {
@@ -387,7 +385,7 @@ describe('pending shots', () => {
     });
     await queue.flush();
     expect(queue.queuedCount()).toBe(1);
-    expect(fsCalls.deleted).not.toContain('/docs/vitrinka-recorder/pend-1.jpg');
+    expect(deleted).not.toContain('/docs/vitrinka-recorder/pend-1.jpg');
   });
 });
 

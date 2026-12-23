@@ -12,8 +12,7 @@
  * and under KeyboardProvider, which KeyboardStickyView needs. The pill renders
  * after it, so the annotate chip (flipped to ✕) stays tappable above the dim.
  *
- * Dev-only tooling — plain inline styles and untranslated strings (never
- * ships; the i18n law covers product UI).
+ * Plain inline styles; every string comes from `labels`.
  */
 import { useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -25,12 +24,16 @@ import { captureHeldShot, type HeldShot } from '../capture/shot';
 import { getState } from '../queue';
 import { addAnnotation, cornersToRect, type ViewRect } from '../session';
 import { annotateState, setAnnotating, subscribe } from '../state';
+import { ENGLISH, type RecorderLabels } from './labels';
 
 const ACCENT = '#ff3b57';
 const DRAG_THRESHOLD = 6;
 const MIN_REGION = 4;
 
-export function AnnotateOverlay() {
+export function AnnotateOverlay({
+  labels = ENGLISH,
+  topInset = 0,
+}: { labels?: RecorderLabels; topInset?: number } = {}) {
   const [, setTick] = useState(0);
   useEffect(() => subscribe(() => setTick((t) => t + 1)), []);
 
@@ -179,24 +182,25 @@ export function AnnotateOverlay() {
           testID="vitrinka-annotate-marquee"
         />
       ) : null}
-      {!composing && !flash ? <HintPill /> : null}
+      {!composing && !flash ? <HintPill text={labels.annotateHint} topInset={topInset} /> : null}
       {composing ? (
         <Composer
           context={`⌖ ${Math.round(rect?.w ?? 0)}×${Math.round(rect?.h ?? 0)} · ${eventRoute().tabHost}`}
           note={note}
           onChangeNote={setNote}
           onSend={onSend}
+          labels={labels}
         />
       ) : null}
     </View>
   );
 }
 
-function HintPill() {
+function HintPill({ text, topInset }: { text: string; topInset: number }) {
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="none" style={[styles.hint, { top: insets.top + 10 }]}>
-      <Text style={styles.hintText}>⌖ drag an area to annotate</Text>
+    <View pointerEvents="none" style={[styles.hint, { top: Math.max(insets.top, topInset) + 10 }]}>
+      <Text style={styles.hintText}>⌖ {text}</Text>
     </View>
   );
 }
@@ -206,11 +210,13 @@ function Composer({
   note,
   onChangeNote,
   onSend,
+  labels,
 }: {
   context: string;
   note: string;
   onChangeNote: (v: string) => void;
   onSend: () => void;
+  labels: RecorderLabels;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -223,7 +229,7 @@ function Composer({
           <TextInput
             value={note}
             onChangeText={onChangeNote}
-            placeholder="what's wrong / what to refine…"
+            placeholder={labels.annotatePlaceholder}
             placeholderTextColor="#756e68"
             style={styles.input}
             autoFocus
@@ -233,7 +239,7 @@ function Composer({
           <Pressable
             onPress={onSend}
             accessibilityRole="button"
-            accessibilityLabel="Send annotation"
+            accessibilityLabel={labels.sendAnnotation}
             hitSlop={8}
             style={styles.sendBtn}
             testID="vitrinka-annotate-send"

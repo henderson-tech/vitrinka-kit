@@ -30,20 +30,6 @@ function liveSession(paused = false) {
 // NOTE: deliberately NO mock of the queue/session modules — `mock.module` is
 // process-wide in bun test, and stubbing them here silently broke session.test.ts
 // in a full-suite run. This suite drives the REAL queue instead.
-mock.module('expo-constants', () => ({
-  default: { expoConfig: { ios: { bundleIdentifier: 'com.example.app.dev' }, version: '9.9.9' } },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async () => undefined,
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
-
 const apiStatus = (await import(
   '../api-status'
 )) as typeof import('../api-status');

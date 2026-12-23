@@ -3,11 +3,13 @@
  *
  * Stop's wait for in-flight captures is deadline-bounded, so a slow keyframe CAN
  * outlive its session. `doShoot` snapshots the session before its awaits
- * (paint wait → captureRef → uploadShot); without a re-check afterwards it
+ * (paint wait → capture → uploadShot); without a re-check afterwards it
  * allocated a seq from whatever session was current, uploaded under the OLD
  * session's id, and pushed the event into the NEW session's stream.
  */
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+
+import { configureRecorderPlatform } from '../platform';
 
 // The capture waits a frame before grabbing; Bun has no requestAnimationFrame.
 (globalThis as { requestAnimationFrame?: (cb: () => void) => void }).requestAnimationFrame ??= (
@@ -21,27 +23,8 @@ const uploads: string[] = [];
 const deleted: string[] = [];
 let failUploads = false;
 
-const captureOpts: Record<string, unknown>[] = [];
-
-mock.module('react-native-view-shot', () => ({
-  captureRef: async (_ref: unknown, opts?: Record<string, unknown>) => {
-    captureOpts.push(opts ?? {});
-    await captureGate;
-    return '/tmp/shot.jpg';
-  },
-}));
-
-mock.module('expo-file-system/legacy', () => ({
-  documentDirectory: '/docs/',
-  getInfoAsync: async () => ({ exists: true }),
-  makeDirectoryAsync: async () => undefined,
-  deleteAsync: async (uri: string) => {
-    deleted.push(uri);
-  },
-  moveAsync: async () => undefined,
-  FileSystemUploadType: { BINARY_CONTENT: 0 },
-  uploadAsync: async () => ({ status: 200, body: '{}' }),
-}));
+/** The `size` each capture was asked for. */
+const captureSizes: ({ width: number; height: number } | undefined)[] = [];
 
 const apiStatus = (await import(
   '../api-status'
@@ -93,8 +76,22 @@ beforeEach(() => {
   queue.__resetForTests();
   shot.__resetShotThrottleForTests(); // module-level throttle would skip later cases
   queue.setState(session('sess-A'));
-  // A root the capture layer accepts; captureRef itself is mocked.
-  shot.setShotRoot({ current: {} as never });
+  configureRecorderPlatform({
+    app: { os: 'ios' },
+    window: () => ({ width: 390, height: 844, scale: 2 }),
+    capture: async (size) => {
+      captureSizes.push(size);
+      await captureGate;
+      return '/tmp/shot.jpg';
+    },
+    upload: async () => ({ status: 200, body: '{}' }),
+    files: {
+      keep: async (_tmp, name) => `/docs/${name}`,
+      remove: async (uri) => {
+        deleted.push(uri);
+      },
+    },
+  });
 });
 
 describe('keyframe session binding', () => {
@@ -113,7 +110,7 @@ describe('keyframe session binding', () => {
     });
     const running = shot.shoot('touch');
     await Promise.resolve();
-    queue.setState(null); // Stop completed while captureRef was still working
+    queue.setState(null); // Stop completed while the capture was still working
     release?.();
     await running;
     expect(uploads).toEqual([]); // never uploaded
@@ -231,25 +228,25 @@ describe('held keyframes (annotate flow)', () => {
 
 describe('pixel masking (maskAllText ⇒ blurred keyframes)', () => {
   beforeEach(() => {
-    captureOpts.length = 0;
+    captureSizes.length = 0;
   });
 
   it('captures at full size under the default policy', async () => {
     redact.setRedactionPolicy(null);
     await shot.shoot('nav');
     await queue.capturesSettled();
-    expect(captureOpts).toHaveLength(1);
-    expect(captureOpts[0]?.width).toBeUndefined();
+    expect(captureSizes).toHaveLength(1);
+    expect(captureSizes[0]).toBeUndefined();
   });
 
   it('downscales the capture until text is unreadable under maskAllText', async () => {
     redact.setRedactionPolicy({ maskAllText: true });
     await shot.shoot('nav');
     await queue.capturesSettled();
-    expect(captureOpts).toHaveLength(1);
-    expect(captureOpts[0]?.width).toBe(96);
+    expect(captureSizes).toHaveLength(1);
+    expect(captureSizes[0]?.width).toBe(96);
     // Aspect follows the (mocked 390×844) window.
-    expect(captureOpts[0]?.height).toBe(Math.round(96 * (844 / 390)));
+    expect(captureSizes[0]?.height).toBe(Math.round(96 * (844 / 390)));
     redact.setRedactionPolicy(null);
   });
 
@@ -257,13 +254,12 @@ describe('pixel masking (maskAllText ⇒ blurred keyframes)', () => {
     redact.setRedactionPolicy({ maskAllText: true, fullFidelity: true });
     await shot.shoot('nav');
     await queue.capturesSettled();
-    expect(captureOpts[0]?.width).toBeUndefined();
+    expect(captureSizes[0]).toBeUndefined();
     redact.setRedactionPolicy(null);
   });
 
   it('a held keyframe carries its capture scale (image px per view pt)', async () => {
-    // Default: captureRef records at screen density — scale = PixelRatio (2 in
-    // the preload). Under blur the JPEG is only BLUR_WIDTH px wide, so the
+    // Default: captures are at screen density — scale 2 on this platform. Under blur the JPEG is only BLUR_WIDTH px wide, so the
     // scale annotation rects must use is BLUR_WIDTH / window width — the
     // full-density scale would land rects an order of magnitude outside the
     // image.

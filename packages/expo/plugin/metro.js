@@ -14,6 +14,9 @@
  * the gate's three specifiers to the empty stub — exactly on the builds where
  * the gate can never reach them — is what actually excludes the subtree:
  * provider, HUD, queue, api and the capture layers all drop out transitively.
+ *
+ * `@vitrinka/expo/recorder/host` and `/core` are for apps that ship the recorder
+ * on purpose, so they stay: nothing they reach is named by these specifiers.
  */
 const path = require('path');
 

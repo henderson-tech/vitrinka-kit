@@ -10,9 +10,9 @@
     },
     "packages/expo": {
       "name": "@vitrinka/expo",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "dependencies": {
-        "@vitrinka/link": "^0.1.1",
+        "@vitrinka/link": "^0.1.2",
         "@vitrinka/redact": "^0.1.0",
       },
       "devDependencies": {
@@ -44,8 +44,16 @@
         "react-native-view-shot": ">=3",
       },
       "optionalPeers": [
+        "expo",
+        "expo-constants",
+        "expo-file-system",
         "expo-router",
+        "react",
+        "react-native",
+        "react-native-keyboard-controller",
         "react-native-mmkv",
+        "react-native-safe-area-context",
+        "react-native-view-shot",
       ],
     },
     "packages/link": {
@@ -68,7 +76,7 @@
     },
     "packages/web": {
       "name": "@vitrinka/web",
-      "version": "0.10.1",
+      "version": "0.13.1",
       "dependencies": {
         "@vitrinka/link": "^0.1.3",
         "@vitrinka/redact": "^0.1.2",
