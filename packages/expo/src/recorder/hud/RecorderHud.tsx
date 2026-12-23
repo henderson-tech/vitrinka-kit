@@ -24,6 +24,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Animated,
+  Keyboard,
   LayoutAnimation,
   PanResponder,
   Pressable,
@@ -199,13 +200,18 @@ export function RecorderHud({
     setNote('');
   }, [vanished]);
 
+  const clear = inset.bottom - M;
+  /** How far an open keyboard has a dock on a bottom spot raised; `lift` below, as a number. */
+  const liftNow = () => Math.min(0, clear - keyboardInset - (Keyboard.metrics()?.height ?? 0));
+  /** `from` is where the dock is SEEN. */
   const moveTo = (next: Place, from?: Rect) => {
     const view = { w: win.width, h: win.height };
     if (from) {
       // FLIP: the new place's layout and a transform back to the release
       // point commit together (a fresh value per flight), then spring home.
       const to = rectOf(next, 'spot' in next ? size : TAB, view, inset);
-      setFlight(new Animated.ValueXY({ x: from.x - to.x, y: from.y + from.h / 2 - (to.y + to.h / 2) }));
+      const rest = to.y + ('spot' in next && rowOf(next.spot) === 'b' ? liftNow() : 0);
+      setFlight(new Animated.ValueXY({ x: from.x - to.x, y: from.y + from.h / 2 - (rest + to.h / 2) }));
     }
     setPlace(next);
     try {
@@ -230,6 +236,14 @@ export function RecorderHud({
   placeRef.current = place;
   const moveRef = useRef(moveTo);
   moveRef.current = moveTo;
+  /** Its layout does not know about the keyboard's lift. */
+  const seenAt = (dx: number, dy: number): Rect => {
+    const { x, y, w, h: tall } = layout.current;
+    const lifted = 'spot' in place && rowOf(place.spot) === 'b' ? liftNow() : 0;
+    return { x: x + dx, y: y + lifted + dy, w, h: tall };
+  };
+  const seenRef = useRef(seenAt);
+  seenRef.current = seenAt;
   const responder = useMemo(
     () =>
       PanResponder.create({
@@ -242,19 +256,15 @@ export function RecorderHud({
         },
         onPanResponderMove: (_, g) => pan.setValue({ x: g.dx, y: g.dy }),
         onPanResponderRelease: (_, g) => {
-          const l = layout.current;
-          const from = { x: l.x + g.dx, y: l.y + g.dy, w: l.w, h: l.h };
+          const from = seenRef.current(g.dx, g.dy);
           const view = { w: win.width, h: win.height };
           moveRef.current(settle(from, { x: g.vx * 1000, y: g.vy * 1000 }, view, inset), from);
         },
         // Taken away mid-drag (a system gesture): spring back to where it rested.
-        onPanResponderTerminate: (_, g) => {
-          const l = layout.current;
-          moveRef.current(placeRef.current, { x: l.x + g.dx, y: l.y + g.dy, w: l.w, h: l.h });
-        },
+        onPanResponderTerminate: (_, g) => moveRef.current(placeRef.current, seenRef.current(g.dx, g.dy)),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pan, win.width, win.height, safe.top, safe.right, safe.bottom, safe.left],
+    [pan, win.width, win.height, inset.top, inset.right, inset.bottom, inset.left],
   );
 
   const stop = () => {
@@ -287,7 +297,6 @@ export function RecorderHud({
   const keyboard = useKeyboardAnimation();
   const ride = useRef(new Animated.Value(rides ? 1 : 0)).current;
   useEffect(() => ride.setValue(rides ? 1 : 0), [ride, rides]);
-  const clear = inset.bottom - M;
   const lift = useMemo(() => {
     // The keyboard covers what `bottomInset` keeps clear, so of that nothing is owed above it, only
     // `keyboardInset`. A keyboard lower than the dock already is leaves it where it rests.
