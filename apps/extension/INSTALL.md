@@ -57,7 +57,7 @@ machine's base URL and fills it in. Otherwise open the options page
 
 **Fill from the vitrinka CLI** re-takes the base URL, workspace and token that
 `vitrinka login` saved on this machine. **Sign out** forgets the credential on
-this browser only; revoke the token itself under vitrinka Settings → tokens.
+this browser only; revoke the token itself under vitrinka Settings → Access tokens.
 
 ## 3. Record a journey
 

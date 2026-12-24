@@ -106,9 +106,9 @@ on repairs. Ambiguity still 400s with the exact fix.
 Full JSON examples (service architecture with lanes/groups, an ER pair where
 `fk:"users.id"` alone draws the crow's-foot, mermaid passthrough: a payload
 carrying `"mermaid":"<source>"` and no nodes, groups or lanes converts
-server-side from a flowchart, a sequenceDiagram (one `sequence` node:
-its alt/else, opt, loop, par, critical and break blocks become frames) or a stateDiagram-v2 (composite states
-become groups); any other type or line is a loud error carrying the fix):
+server-side from a flowchart, a sequenceDiagram (one `sequence` node) or a
+stateDiagram-v2 (composite states become groups), each with its full syntax;
+colours become tones; any other type or line is a loud error carrying the fix):
 `docs {topic:"element:diagram"}` / `vitrinka docs element:diagram`.
 
 ## Verify, then iterate — the quality loop

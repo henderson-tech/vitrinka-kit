@@ -107,7 +107,7 @@ export function accountState({ token = "", tokenKind = "" } = {}) {
   return "other";
 }
 
-// The sign-in's label on the approval page and under Settings → tokens.
+// The sign-in's label on the approval page and under Settings → Access tokens.
 export function appLabel(ua = "", brave = false) {
   return `${browserName(ua, brave)} extension on ${osName(ua)}`;
 }

@@ -203,19 +203,20 @@
       });
     }
   } catch (e) { console.warn("vitrinka: rrweb failed to start", e); }
-  let rrInFlight = false;
-  const rrTimer = setInterval(async () => {
-    if (!rrBuf.length || rrInFlight) return;
+  // One batch on its way at a time; settles once the SW has queued it.
+  let rrSending = null;
+  const shipRR = () => {
+    if (rrSending || !rrBuf.length) return rrSending;
     const events = rrBuf;
     rrBuf = [];
-    rrInFlight = true;
-    const r = await send({ type: "vt-rrweb", events });
-    rrInFlight = false;
-    if (!r || r.ok === false) {
+    rrSending = send({ type: "vt-rrweb", events }).then((r) => {
+      rrSending = null;
       // Upload failed (or SW unreachable) — keep the batch, retry next tick.
-      rrBuf = events.concat(rrBuf);
-    }
-  }, 2000);
+      if (!r || r.ok === false) rrBuf = events.concat(rrBuf);
+    });
+    return rrSending;
+  };
+  const rrTimer = setInterval(shipRR, 2000);
   off(() => clearInterval(rrTimer));
 
   // Console errors are captured via CDP Runtime in the background SW — an
@@ -276,9 +277,12 @@
   const I = (name, cls) => (globalThis.VT_ICONS ? VT_ICONS.html(name, cls) : "");
   root.innerHTML = `
     <style>
-      * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      * { box-sizing: border-box; font-family: var(--sans); }
       /* manifest icons (vendor/vitrinka-icons.js): 1em, currentColor, sized by the host's font */
       svg { width:1em; height:1em; vertical-align:-.125em; }
+      /* the app's two stacks (internal/fontstack), pinned by TestEveryCopyOfTheStacks */
+      :host { --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", Arial, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", monospace; }
       :host { --ink:rgba(26,22,23,.72); --edge:rgba(255,255,255,.11); --rim:rgba(0,0,0,.30);
         --glass-shadow:inset 0 0 0 1px var(--edge), 0 0 0 .5px var(--rim), 0 10px 28px -10px rgba(0,0,0,.5), 0 2px 6px -2px rgba(0,0,0,.28); }
       .stack { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
@@ -286,7 +290,7 @@
       /* pair-mode narration: the listening/fixing micro-label (mono, quiet) */
       .pairline { max-width:320px; padding:6px 12px; border-radius:999px;
         background:var(--ink); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:0; box-shadow:var(--glass-shadow); color:#756e68;
-        font:500 10px/1.4 ui-monospace, Menlo, monospace;
+        font:500 10px/1.4 var(--mono);
         opacity:0; transform:translateY(-3px); transition:opacity .24s ease, transform .24s ease;
         pointer-events:none; }
       .pairline.show { opacity:1; transform:none; }
@@ -298,11 +302,11 @@
       .pairpanel { display:none; width:320px; max-height:46vh; overflow:auto;
         padding:10px 12px; background:var(--ink); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border:0;
         border-radius:14px; box-shadow:0 8px 30px rgba(0,0,0,.35);
-        font:500 10px/1.5 ui-monospace, Menlo, monospace; color:#a8a099;
+        font:500 10px/1.5 var(--mono); color:#a8a099;
         text-align:left; pointer-events:auto; }
       .pairpanel.open { display:block; }
       .pp-head { display:flex; justify-content:space-between; gap:8px;
-        font:700 9px/1 ui-monospace, Menlo, monospace; letter-spacing:.18em;
+        font:700 9px/1 var(--mono); letter-spacing:.18em;
         text-transform:uppercase; color:#756e68; margin-bottom:7px; }
       .pp-item { display:flex; gap:7px; align-items:baseline; padding:2px 0; cursor:pointer; }
       .pp-item:hover .pp-t { color:#f0eae4; }
@@ -1126,11 +1130,11 @@
       }
       // Ship the final sub-2s rrweb batch before the SW drains its buffer —
       // detachAll awaits this response, so the last DOM events aren't lost.
-      const events = rrBuf;
-      rrBuf = [];
+      // A batch the timer sent just before is waited for first: until it is
+      // answered its events are in neither the buffer nor the SW's queue, and
+      // the drain would close the session without them.
       const finish = () => { try { sendResponse({ ok: true }); } catch { /* channel gone */ } };
-      if (events.length) send({ type: "vt-rrweb", events }).then(finish, finish);
-      else finish();
+      Promise.resolve(shipRR()).then(shipRR).then(finish, finish);
       return true;
     }
   };

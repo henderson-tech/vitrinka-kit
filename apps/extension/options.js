@@ -136,7 +136,7 @@ $("signin").onclick = () => runFlow("app");
 $("linkCancel").onclick = () => { if (flowAbort) flowAbort.abort(); };
 
 // Sign out forgets the credential on this browser only; the token itself is
-// revoked under vitrinka Settings → tokens.
+// revoked under vitrinka Settings → Access tokens.
 $("signout").onclick = async () => {
   const inFlight = flowAbort;
   flowAbort = null;
@@ -145,7 +145,7 @@ $("signout").onclick = async () => {
   // The marker keeps the background from seeding the CLI's token back.
   await chrome.storage.local.remove("token");
   await chrome.storage.local.set({ tokenKind: "signedOut" });
-  status($("linkStatus"), "check", "signed out on this browser — revoke the token under vitrinka Settings → tokens", "ok");
+  status($("linkStatus"), "check", "signed out on this browser — revoke the token under vitrinka Settings → Access tokens", "ok");
 };
 
 $("save").onclick = async () => {

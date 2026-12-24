@@ -172,6 +172,40 @@ test("stop retires rrweb and its message listener before a stricter session star
     .toEqual([{ type: 3, data: { text: "***" } }]);
 });
 
+test("a stop is answered only once the batch the timer just sent is queued, and what came behind it", async () => {
+  const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+  // Nothing behind the batch, more behind it, and a refused batch, which goes again ahead of the rest.
+  for (const { behind, refused, sent } of [
+    { behind: false, refused: false, sent: [[1]] },
+    { behind: true, refused: false, sent: [[1], [2]] },
+    { behind: true, refused: true, sent: [[1], [1, 2]] },
+  ]) {
+    const rec = recorder(masked);
+    await rec.start();
+    const answers = [];
+    rec.runtime.sendMessage = (msg, callback) => {
+      rec.messages.push(msg);
+      if (msg.type === "vt-rrweb") answers.push(callback);
+      else callback({ ok: true });
+    };
+    rec.records[0].opts.emit({ type: 3, n: 1 });
+    for (const tick of rec.intervals.values()) tick();
+    if (behind) rec.records[0].opts.emit({ type: 3, n: 2 });
+    let acked = false;
+    for (const listener of [...rec.listeners]) listener({ type: "vt-stop" }, {}, () => { acked = true; });
+    await settle();
+    // The worker still works on the timer's batch: answered now, the stop would drain without it.
+    expect(acked).toBe(false);
+    answers.shift()({ ok: !refused });
+    await settle();
+    expect(rec.messages.filter((msg) => msg.type === "vt-rrweb").map((msg) => msg.events.map((e) => e.n))).toEqual(sent);
+    expect(acked).toBe(!behind);
+    answers.shift()?.({ ok: true });
+    await settle();
+    expect(acked).toBe(true);
+  }
+});
+
 test("HUD canAttach requires an explicit true capability", async () => {
   const rec = recorder(masked); await rec.start();
   for (const canAttach of [true, false, undefined]) {
