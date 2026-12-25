@@ -1,0 +1,35 @@
+# Release (`/tasks release [status|refresh|cut|notes]`)
+
+- The ONE door is `vitrinka project release` from a checkout bound to the project (`vitrinka.config.json`, else `--project <slug>`); `--json` for the envelope.
+- The release track has no MCP tool: without the CLI, stop and say so; an unknown flag means an old CLI: `vitrinka update`.
+- The rolling release spans every repository in it, each contributing PRs merged into its branch since its window start; a cut freezes the page and opens the next window.
+- Releases are markers on the project's Timeline (`list {kind:"change"}`); `update {kind:"milestone", archived}` archives or restores one.
+- Stats and the merge timeline are computed by the server, never by the model; entries link only PRs the server swept, at most ONE screenshot and up to three boards; up to 24 boards portal in.
+- Publish current screens (`publish`, `qa usertest`) BEFORE refreshing: the best 24 ranked shots go to Eve.
+- `status` (default): per repository branch, start..head, PR count, last sweep, board URL, cut history; no release yet: offer the first refresh.
+- `--refresh` re-sweeps and asks Eve to rewrite her cards (never human ones); hand over the board URL, never poll.
+- The first refresh names each repository: `--repo <owner>/<name>[:<branch>][@<start>]`; branch = the branch PRs merge INTO (default branch if omitted); start = a commit SHA or RFC 3339 instant; later refreshes and the next release need no flags.
+- Trunk flow start: the commit the last shipped release was cut from.
+- Integration-branch start, in EACH repository: `f=$(git rev-list --first-parent --reverse origin/<branch> ^origin/<from> | head -1) && git rev-parse "$f^1"`; ask the user when the line is unclear.
+- Never `git merge-base` for a start: it jumps forward once `<from>` merges back and drops PRs.
+- After the first refresh show the user each repository's start and PR count.
+- Until the first cut `--repo …@<start>` corrects a start; after a cut passing a start is refused.
+- A repository bound later joins only when a refresh lists every repository with `--repo`.
+- `--until <full sha>` pins the primary repository's window end; check `headSha` equals the deployed commit before cutting (`release_until_unknown`, `release_until_outside`).
+- A window starts AFTER its start commit.
+- `hasDoc` with `docHeadSha` != `headSha` is a stale page.
+- Read failures and fix the call: `release_start_required`, a repository not bound, the GitHub App not connected or unable to read.
+- Confirm a cut with the user first: `vitrinka project release --cut --yes [--title …] [--version …]`; cutting twice is refused; refused until a sweep completed and while a listing was truncated.
+- `--expect-head <sha>` cuts only while the head is the commit you checked; `release_head_mismatch` means nothing was cut.
+- Share a frozen board without sign-in: `vitrinka board share <slug>` or `share_board`.
+- Notes are a doc.json artifact per release; look up every shape (`docs {topic:"artifact:docjson"}`, `docs {topic:"element:gallery"}`, `docs {topic:"element:chart"}`), never recall it.
+- Notes register: `payload.direction: "release"`, `payload.accentColor`, `payload.accent` (the title phrase lit), `payload.intro` (3–4 sentences), `payload.chips` (version, window, PR count).
+- Notes shape: chapters are top-level sections labelled `01 · Booking`; features are nested sections labelled `✨ New · for <who>` (🐛 Fixed, 🔧 Improved).
+- Screens are a `gallery`, never stacked figures: `bento` for 3–6, `carousel` for many, `masonry` when the whole image matters.
+- Pick screens from `scrape_board` image cards with `vs` ≥ 60, one per `dup` group (the card whose `id` equals `dup`); phone shots never beside desktop ones; no `vs` yet means scrape again later, never guess.
+- A before/after number is a `chart` with `viz: "compare"` and `better`, never a prose claim or hand-toned delta.
+- Tag elements `audience`: `public`, `technical`, `internal`; untagged is everyone.
+- `==highlight==` marks ONE phrase per feature.
+- Link the notes after `vitrinka board push`: `vitrinka project release --notes <project>/<branch>/<key>`; `--notes-clear` unlinks; refused: `kind_mismatch`, `foreign_workspace`, no rolling release, a trashed document.
+- A large push fails only when bytes stop moving (`timeout`, 60 s idle); set `VITRINKA_UPLOAD_IDLE=3m` for a pausing link.
+- Hand back the board as `[<board title>](<url>)` over the exact `url`; on a bound task finish with `work handoff`.

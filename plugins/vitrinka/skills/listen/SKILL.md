@@ -31,6 +31,7 @@ Modes: `listen [board]` services new annotations live; `listen resolve [board]` 
 - `⚠ listener already active (live, another machine)` (exit 2): tell the user which session holds it and stop; never steal a cross-machine live lease.
 - `--takeover` steals only an expired lease; `vitrinka doctor` shows who holds a scope.
 - Never re-arm on each notification; never disarm and re-arm to refresh.
+- A monitor that ended by itself (a host may cap it at 30 minutes) dropped the lease and re-queued its claimed items as open: arm it once more, claim the items still being fixed again with `set_status {id, status: "working"}`, and take only ids new to you from `list {kind:"work", …scope}`, since a fresh watch replays the whole backlog.
 
 ## On a monitor line
 
