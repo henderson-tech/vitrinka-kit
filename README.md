@@ -24,25 +24,25 @@ your device and what data it collects.
 | [`packages/link`](packages/link) | `@vitrinka/link` — the device link (code + approval → ingest-only `vkr_` token) both recorders authenticate with. Zero deps. |
 | [`apps/extension`](apps/extension) | The **Vitrinka Journey Recorder** Chrome extension — records manual-testing journeys from your browser. Generated from the product repo like `plugins/`; changes land there. |
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | What the recorders capture and where it is sent. |
-| [`plugins/`](plugins) | The four Claude Code plugins, one subtree each: `vitrinka` (core — publish, artifact, brainstorming, listen, resolve), `vitrinka-pm` (pickup, handoff, tasks, release, me, plus the work-loop session hooks), `vitrinka-qa` (usertest, review, sessions, pair, spot) and the opt-in `vitrinka-experimental` (build-idea, make-idea, test, cleanup — Claude Code only). Generated from the product repo. |
-| [`codex-plugin/`](codex-plugin) | The one Codex bundle — every module's skills in a single plugin. Generated from the same source. |
+| [`plugins/`](plugins) | The six Claude Code plugins, one subtree each: `vitrinka` (core — publish, artifact, brainstorming, listen), `vitrinka-pm` (work, tasks, me, plus the work-loop session hooks), `vitrinka-qa` (qa), and the opt-in `vitrinka-signals` (watch, investigate, setup), `vitrinka-experimental` (build-idea, make-idea, test, cleanup) and `vitrinka-mod` (the prompt footer), the last two for Claude Code only. Generated from the product repo. |
+| [`codex-plugin/`](codex-plugin) | The shared Codex bundle: core, PM and QA. Opt-in modules are separate bundles under [`codex-plugins/`](codex-plugins). Generated from the same source. |
 | [`skills.sh.json`](skills.sh.json) | The skills.sh grouping (plugin, then module) for any other skills-CLI agent. |
 
 ## Quick start — agent skills
 
 The shortest path is the CLI: `vitrinka setup` registers the marketplace,
 installs core + pm + qa for the harnesses it finds (`--modules` picks,
-`--experimental` adds the fourth) and wires the MCP door. By hand:
+`--experimental` adds that opt-in plugin) and wires the MCP door. By hand:
 
 ```bash
 # Claude Code — the marketplace, then the plugins you want
 claude plugin marketplace add henderson-tech/vitrinka-kit
 claude plugin install vitrinka@kit          # core (required)
-claude plugin install vitrinka-pm@kit       # tasks, pickup/handoff, work-loop hooks
-claude plugin install vitrinka-qa@kit       # usertest, review, sessions
-claude plugin install vitrinka-experimental@kit   # opt-in
+claude plugin install vitrinka-pm@kit       # work, tasks, me, work-loop hooks
+claude plugin install vitrinka-qa@kit       # qa: usertest, review, sessions
+claude plugin install vitrinka-experimental@kit   # opt-in, like vitrinka-signals and vitrinka-mod
 
-# Codex — one bundle with every module
+# Codex — one bundle with core, PM and QA
 codex plugin marketplace add henderson-tech/vitrinka-kit
 codex plugin add vitrinka
 
