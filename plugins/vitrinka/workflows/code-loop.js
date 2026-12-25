@@ -1,7 +1,7 @@
 export const meta = {
   name: 'code-loop',
   description: 'Code review loop',
-  whenToUse: 'Use after a branch\'s UI and functional fixes converge, before its PR: review, apply fixes gated by the suites, repeat until clean.',
+  whenToUse: 'Use after a branch\'s UI and functional fixes converge, before its PR: review, apply fixes gated by the suites, repeat until clean. It reviews the session\'s current directory: cd into the worktree first, one loop per session at a time.',
   phases: [
     { title: 'Review', detail: 'one reviewer: every lens, fixes, gates, re-checks its fixes each pass' },
     { title: 'PR', detail: 'open through prm; the human merges' },
