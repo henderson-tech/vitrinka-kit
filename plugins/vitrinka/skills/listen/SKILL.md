@@ -102,6 +102,7 @@ Modes: `listen [board]` services new annotations live; `listen resolve [board]` 
 - Per `[fix]` snap or `[note]`: `set_status working`, narrate `board_working {board, status: "⟳ fixing №<id> — <short cause>"}` (under a dozen words), smallest correct fix committed on the pair branch.
 - Get it live: hot stack nothing; otherwise `vitrinka qa pair restart <stack>` and wait for ready.
 - `reply {id, text}` in one or two sentences ending "it's live — reload if the page didn't", then `set_status in_review`: the live app is the proof.
+- A capsule's `Readers:` line, and `readers` in the reply of `set_status`, `reply` and `attach_after`, say who reads what you write there. Pass its `seen` with `reply`: a reply is refused, with who reads it now, where somebody was shown the thread meanwhile. An internal thread, chat message or AI finding stays out of summary cards, documents and anything a client's link opens. Show one only when a person asks: `update {kind: "readers", id, show: "<link id>" | "links", preview: true}`, say who gains it, then without `preview`; `hide` takes it back. `message` or `finding` in place of `id` names a message of a board's chat or an AI finding; `list {kind: "readers", board, of}` lists them with their ids.
 - `attach_after` only when the fix is visual and a re-shot costs nothing extra; never let screenshots stall the loop.
 - Advance the narration, or `board_working {board, status: ""}` when drained.
 - A panel report arrives as dispatched work; a panel reply re-queues like a thread reply.

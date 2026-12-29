@@ -9,7 +9,7 @@ metadata:
 # me — todos, reminders, milestones, agenda
 
 A todo is a task of type `todo` in the current repository's project with the
-`moment` preset (`trigger · lead · every · context · commit · branch`). The
+`moment` preset (`trigger · lead · every · context · commit · branch · thread`). The
 CLI is the validated writer: `vitrinka me todo|schedule|agenda|time --help` and
 each verb's `--help` carry the flags (`time`: hand time, the timer, spend, capture, filing, exports). Without a shell the MCP twins are
 `create {kind:"task", type:"todo"}`, `list {kind:"task", f:{types:["todo"]}}`,
@@ -76,6 +76,11 @@ another workspace's is `"<workspace>/<id>"`.
   "What's on my agenda" is `list {kind:"agenda"}` (`vitrinka me agenda
   [week]`); the SessionStart cue's "Today on your agenda" rows are the plan
   for this session.
+- **A date somebody must act before is a renewal, not a reminder**: a
+  certificate, token, domain or licence that ends is `create {kind:
+  "renewal", …}` (CLI `vitrinka renewal add`), and who stands in while a
+  person is away is `update {kind:"stand_in", …}` (`vitrinka me away`). Read
+  `docs guide:renewals` first; never ask for the secret itself.
 - Resolve a title reference against `me todo list --compact` (`--all`
   across projects); one clear match acts, several ask. Report the id, exact
   title and resulting state.
