@@ -60,7 +60,7 @@ part of creation.
    `section` exclude each other; a section beside another is a section card
    with its own beside `anchor` and `children` (docs `sections`). Save a recurring
    structure of your own with `save_template` (a `rare` door — callable by
-   name) and instantiate via `compose_board {template, params}`. `undo
+   name; a section not everybody may open asks for `confirmAccess`) and instantiate via `compose_board {template, params}`. `undo
    {board}` reverts your last batch.
 4. **Hand over the server's `url` field** from the create/list response — it
    carries the `/w/<workspace>` segment; never compose a path yourself.
