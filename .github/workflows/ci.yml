@@ -95,6 +95,16 @@ jobs:
       # the browser itself downloads per job.
       - run: bunx playwright install chromium
       - run: bun run test:e2e:web
+      # A test that failed once leaves its trace, also when the second try passed.
+      - name: Traces of failed tries
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-web-traces-${{ github.run_id }}-${{ github.run_attempt }}
+          path: packages/web/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
       # What the suite cost the lane: cgroup CPU time and quota throttling,
       # memory peak and the guest's load once it ran.
       - name: Runner usage
