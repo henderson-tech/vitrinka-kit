@@ -24,6 +24,7 @@ The verbs are the MCP generic verbs (`list · get · create · update · delete 
 - A meeting is a page, not a task type (`docs guide:meetings`, `vitrinka meeting --help`): private to its recorder, its people with an account and the admins until released, and missing (404) to anyone else. Read the guide before any meeting write: it holds every verb on `kind:"meeting"` and `kind:"voice"`. An agent never accepts a voice request, never reports progress or a status to a meeting (the work is the record; `get {kind:"meeting", id, follow:true}` reads it), never edits `eve_meetings` counts by hand to steer Eve (add a rule there), and makes a decision come true only through `update {kind:"meeting", id, decision: <ord>, task|day}`. The `meeting` task type is the diary's old promoted record; a `todo` is the `me` skill's shape.
 - Tick a gate (`gates`, `decisions`) `done` WITH `evidence`, never bare; `kind` says who resolves it: `human` (waits on `who`, else assignee, else reporter), `action`, `date` (auto-ticked at `at`).
 - `labels` on `create {kind:"task"}` sets, on `update {kind:"task"}` REPLACES; `label_task {add, remove}` increments when another agent may be labelling.
+- On `update {kind:"task", id}`, `human:true` shows the task in the human view, `false` hides it, and `null` restores the default rule. Omit it to keep the current setting.
 - `update {kind:"label", project, label, name | colour}` renames or recolours one label project-wide (its tasks keep it); `delete {kind:"label"}` strips it from every task; both need `label.manage` (Product manager and above); never rename into or out of `eve-*`.
 - `eve-*` labels fire Eve flows and spend credit; never use them for bookkeeping.
 - Refs are evidence: `session · shot · board · file · pr · run · commit`, typed documents `transcript · conversation · brainstorm · plan · handoff · decision · distill · brief · notes`, and `final`.
@@ -54,7 +55,7 @@ The verbs are the MCP generic verbs (`list · get · create · update · delete 
 
 ## Doors
 
-- Watch: `create {kind:"task", type:"watch"}` when repeated source observations must produce evidence and prepared work; drive it with `update_watch` ops `intent`, `draft`, `plan`, `arm`, `pause`, `resume`, `cancel`, `check`; read `get_task {id, view:"watch"}`.
+- Use `create {kind:"task", project, title, type:"watch"}` for repeated observations. Read `get {kind:"task", id, view:"watch"}`. Use `update {kind:"watch", id, op}` with `intent`, `draft`, `plan`, `arm`, `pause`, `resume`, `cancel` or `check`. See `docs {topic:"kind:watch#update"}` for each operation’s inputs.
 - A watch draft or saved plan authorizes nothing: arm exactly the revision you reviewed; an edit needs arming again; follow-up work lands in Intake, never auto-accepted.
 - Project settings: `get` / `update {kind:"project_settings"}`; read before writing; a supplied section replaces its whole value. `portfolio: true` designates the one project whose initiatives parent other projects' work (Owner; it moves, never clears; `list {kind:"project"}` marks it).
 - Intake is the ONLY way a draft becomes a task: `propose_tasks` (deduped, verdict in `list {kind:"intake"}`) → a human's `intake_verdict`, or the work itself (a session run on a draft, a PR claiming it).
