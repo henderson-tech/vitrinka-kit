@@ -16,7 +16,7 @@
 import type { SessionDone } from '../protocol';
 import { api, fetchPolicy } from './api';
 import { eventRoute, setRedactionPolicy } from './capture/redact';
-import type { HeldShot } from './capture/shot';
+import { clearOwed, type HeldShot } from './capture/shot';
 import { recorderConfig } from './config';
 import { requirePlatform } from './platform';
 import {
@@ -315,8 +315,9 @@ export async function togglePause(): Promise<boolean> {
  * was opened, so the note never lands on the picture of an earlier screen.
  */
 export function addNote(text: string, held?: HeldShot | null): void {
-  held?.commit();
-  pushEvent('note', { text }, eventRoute());
+  const ts = pushEvent('note', { text }, held?.route ?? eventRoute());
+  if (ts) held?.commit(ts, 'before');
+  else held?.discard();
 }
 
 /** A marquee rect in VIEW points (as the gesture reported it). */
@@ -405,6 +406,7 @@ async function stopOnce(): Promise<SessionDone | null> {
     );
   };
   if (rec.dead) await completeDeadStop(rec.deadReason);
+  clearOwed();
   // Settle every in-flight capture BEFORE the drain snapshot: the tap on Stop
   // itself starts a keyframe (which allocates its seq ~80ms later), and network
   // body reads complete off the caller's critical path. Either could otherwise

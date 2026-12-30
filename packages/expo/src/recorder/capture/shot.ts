@@ -82,7 +82,8 @@ let inFlight: Promise<void> | null = null;
 /** The screen a throttled navigation arrived on, still owed its picture. */
 let owed: ReturnType<typeof setTimeout> | null = null;
 
-function clearOwed(): void {
+/** Stop drops what is owed: taken after the last drain, it would reach nobody. */
+export function clearOwed(): void {
   if (owed) clearTimeout(owed);
   owed = null;
 }
@@ -145,8 +146,14 @@ export interface HeldShot {
    * rects convert view points to image pixels with this scale.
    */
   scale: number;
-  /** Without `noteTs` the frame keeps the moment it was taken, before the note. */
-  commit(noteTs?: string): void;
+  /** The screen's route as the picture was asked for; the note about it carries the same. */
+  route: { tabId: string; tabHost: string };
+  /**
+   * An annotation's rect binds to the frame after it; a plain note belongs to the
+   * frame before it. Both are emitted at the note's moment, so no keyframe taken
+   * while the composer was open can come between.
+   */
+  commit(noteTs: string, place?: 'after' | 'before'): void;
   discard(): void;
 }
 
@@ -161,12 +168,14 @@ export async function captureHeldShot(): Promise<HeldShot | null> {
   const origin = rec.sessionId;
   let tmpUri: string;
   let frameScale = 1;
+  let route = eventRoute();
   try {
     await painted(); // the marquee's final frame
-    if (!isSessionLive(origin)) return null;
+    if (!isSessionLive(origin) || getState()?.paused) return null;
     // Freeze the scale at capture time — a policy flip between the capture
     // and the note commit must not desync rect space from the pixels.
     frameScale = captureScale();
+    route = eventRoute();
     const captured = await requirePlatform().capture(blurSize());
     if (captured === null) return null;
     tmpUri = captured;
@@ -185,17 +194,17 @@ export async function captureHeldShot(): Promise<HeldShot | null> {
     discardTmp(tmpUri);
     return null;
   }
-  const route = eventRoute();
-  const takenAt = new Date().toISOString();
   let settled = false;
   return {
     scale: frameScale,
-    commit: (noteTs) => {
+    route,
+    commit: (noteTs, place = 'after') => {
       if (settled) return;
       settled = true;
-      // 1ms after an annotation: later than it, earlier than anything else.
-      const ts = noteTs === undefined ? takenAt : new Date(Date.parse(noteTs) + 1).toISOString();
-      const reason = noteTs === undefined ? 'note' : 'annotate';
+      // 'after' is 1ms later: past the annotation, ahead of anything else. 'before'
+      // is the same instant with the lower seq, and events are read by (ts, seq).
+      const ts = place === 'before' ? noteTs : new Date(Date.parse(noteTs) + 1).toISOString();
+      const reason = place === 'before' ? 'note' : 'annotate';
       void trackCapture(commitHeldShot(origin, seq, tmpUri, route, ts, reason));
     },
     discard: () => {
@@ -261,7 +270,8 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   const origin = rec.sessionId;
   try {
     await painted(reason === 'nav' ? SCREEN_ARRIVES_MS : PAINT_MS);
-    if (!isSessionLive(origin)) return;
+    // Paused while it waited: what is on screen now is not to be recorded.
+    if (!isSessionLive(origin) || getState()?.paused) return;
     // The picture's own route: a tap may move on while it is taken.
     const route = eventRoute();
     // From here on a temp JPEG exists on disk, so every early return must clean

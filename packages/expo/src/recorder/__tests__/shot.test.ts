@@ -22,6 +22,7 @@ let captureGate: Promise<void> = Promise.resolve();
 const uploads: string[] = [];
 const deleted: string[] = [];
 let failUploads = false;
+let captureCount = 0;
 
 /** The `size` each capture was asked for. */
 const captureSizes: ({ width: number; height: number } | undefined)[] = [];
@@ -50,6 +51,7 @@ const queue = (await import(
 const shot = (await import(
   '../capture/shot'
 )) as typeof import('../capture/shot');
+const state = (await import('../state')) as typeof import('../state');
 const redact = (await import(
   '../capture/redact'
 )) as typeof import('../capture/redact');
@@ -72,6 +74,7 @@ beforeEach(() => {
   uploads.length = 0;
   deleted.length = 0;
   failUploads = false;
+  captureCount = 0;
   captureGate = Promise.resolve();
   queue.__resetForTests();
   shot.__resetShotThrottleForTests(); // module-level throttle would skip later cases
@@ -81,6 +84,7 @@ beforeEach(() => {
     window: () => ({ width: 390, height: 844, scale: 2 }),
     capture: async (size) => {
       captureSizes.push(size);
+      captureCount++;
       await captureGate;
       return '/tmp/shot.jpg';
     },
@@ -163,6 +167,24 @@ describe('a screen reached by a tap', () => {
     expect(shots.map((e) => (e.payload as { reason: string }).reason)).toEqual(['touch', 'nav']);
   });
 
+  it('is not pictured once the recording is paused on the way', async () => {
+    const running = shot.shoot('nav');
+    const rec = queue.getState();
+    if (rec) queue.setState({ ...rec, paused: true });
+    await running;
+    expect(captureCount).toBe(0);
+  });
+
+  it('is not pictured once Stop began: its picture would miss the last drain', async () => {
+    const { stopSession } = (await import('../session')) as typeof import('../session');
+    await shot.shoot('touch');
+    await shot.shoot('nav');
+    await stopSession().catch(() => undefined);
+    queue.setState(session('sess-A')); // the session a slow closing request leaves live
+    await new Promise((res) => setTimeout(res, 1300));
+    expect(captureCount).toBe(1);
+  });
+
   it('owes nothing to a recording that ended meanwhile', async () => {
     await shot.shoot('touch');
     await shot.shoot('nav');
@@ -194,13 +216,51 @@ describe('held keyframes (annotate flow)', () => {
     expect(deleted).toContain('/tmp/shot.jpg');
   });
 
-  it('a plain note follows the screen it was opened on', async () => {
-    const held = await shot.captureHeldShot();
+  const projected = () =>
+    [...queue.__bufferForTests()].sort((a, b) => a.ts.localeCompare(b.ts) || a.seq - b.seq);
+
+  it('a plain note directly follows the screen it was opened on, whatever was pictured meanwhile', async () => {
     const { addNote } = (await import('../session')) as typeof import('../session');
+    state.setCurrentRoute('/memory', 'root');
+    const held = await shot.captureHeldShot();
+    state.setCurrentRoute('/home', 'root');
+    await new Promise((res) => setTimeout(res, 5));
+    await shot.shoot('touch'); // the app moved on under the open composer
+    await new Promise((res) => setTimeout(res, 5));
     addNote('about this screen', held);
     await queue.capturesSettled();
-    const events = [...queue.__bufferForTests()].sort((a, b) => a.ts.localeCompare(b.ts) || a.seq - b.seq);
-    expect(events.map((e) => e.kind)).toEqual(['shot', 'note']);
+    const events = projected();
+    expect(events.map((e) => [e.kind, e.tabHost])).toEqual([
+      ['shot', '/home'],
+      ['shot', '/memory'],
+      ['note', '/memory'],
+    ]);
+    state.setCurrentRoute('/', 'root');
+  });
+
+  it('sends no picture for a note the paused recording refused', async () => {
+    const { addNote } = (await import('../session')) as typeof import('../session');
+    const held = await shot.captureHeldShot();
+    const rec = queue.getState();
+    if (rec) queue.setState({ ...rec, paused: true });
+    addNote('too late', held);
+    await queue.capturesSettled();
+    expect(uploads).toEqual([]);
+    expect(deleted).toContain('/tmp/shot.jpg');
+  });
+
+  it('the held route is the one on screen when the picture was asked for', async () => {
+    state.setCurrentRoute('/memory', 'root');
+    let release: (() => void) | undefined;
+    captureGate = new Promise<void>((res) => {
+      release = res;
+    });
+    const holding = shot.captureHeldShot();
+    await new Promise((res) => setTimeout(res, 150)); // past the paint, inside the capture
+    state.setCurrentRoute('/home', 'root');
+    release?.();
+    expect((await holding)?.route.tabHost).toBe('/memory');
+    state.setCurrentRoute('/', 'root');
   });
 
   it('a plain keyframe also releases its temp file after upload', async () => {
