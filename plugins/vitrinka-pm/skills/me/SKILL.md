@@ -81,6 +81,9 @@ another workspace's is `"<workspace>/<id>"`.
   "renewal", …}` (CLI `vitrinka renewal add`), and who stands in while a
   person is away is `update {kind:"stand_in", …}` (`vitrinka me away`). Read
   `docs guide:renewals` first; never ask for the secret itself.
+- **"Tell me when PR 12 is merged"**, or when a project is next released or
+  deployed, is `update {kind: "condition", …}` (`vitrinka me condition
+  add`): it tells that person alone. Read `docs guide:conditions` first.
 - Resolve a title reference against `me todo list --compact` (`--all`
   across projects); one clear match acts, several ask. Report the id, exact
   title and resulting state.
