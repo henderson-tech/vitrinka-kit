@@ -23,6 +23,11 @@ import {
 import { notify } from '../state';
 
 const SHOT_THROTTLE_MS = 700;
+const PAINT_MS = 80;
+/** A pushed screen is still sliding in when its navigation is reported. */
+const SCREEN_ARRIVES_MS = 420;
+/** How soon a navigation asks again while a slow capture is under way. */
+const SHOT_RETRY_MS = 100;
 
 /**
  * Downscale width used when the workspace policy demands pixel masking
@@ -57,9 +62,9 @@ function captureScale(): number {
 }
 
 /** Let the frame that triggered the capture (a transition, a ripple) paint first. */
-function painted(): Promise<void> {
+function painted(ms = PAINT_MS): Promise<void> {
   return new Promise((res) => {
-    const settle = () => setTimeout(res, 80);
+    const settle = () => setTimeout(res, ms);
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(settle);
     else settle();
   });
@@ -74,11 +79,19 @@ function discardTmp(uri: string): void {
 
 let lastShot = 0;
 let inFlight: Promise<void> | null = null;
+/** The screen a throttled navigation arrived on, still owed its picture. */
+let owed: ReturnType<typeof setTimeout> | null = null;
+
+function clearOwed(): void {
+  if (owed) clearTimeout(owed);
+  owed = null;
+}
 
 /** Test-only: clear the throttle so consecutive cases each get a capture. */
 export function __resetShotThrottleForTests(): void {
   lastShot = 0;
   inFlight = null;
+  clearOwed();
 }
 
 /**
@@ -91,7 +104,22 @@ export function shoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   const rec = getState();
   if (!rec || rec.paused || rec.dead || !recorderPlatform()) return Promise.resolve();
   const now = Date.now();
-  if (now - lastShot < SHOT_THROTTLE_MS || inFlight) return Promise.resolve();
+  const wait = lastShot + SHOT_THROTTLE_MS - now;
+  if (wait > 0 || inFlight) {
+    // The tap that opens a screen pictures the one it leaves, so the navigation
+    // right after it lands in the throttle. Dropped, the new screen would have
+    // no picture until its own first tap, and notes about it would show the old one.
+    if (reason === 'nav') {
+      clearOwed();
+      const session = rec.sessionId;
+      owed = setTimeout(() => {
+        owed = null;
+        if (isSessionLive(session)) void shoot('nav');
+      }, Math.max(wait, SHOT_RETRY_MS));
+    }
+    return Promise.resolve();
+  }
+  clearOwed();
   lastShot = now;
   const run = trackCapture(doShoot(reason)).finally(() => {
     inFlight = null;
@@ -101,7 +129,7 @@ export function shoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
 }
 
 /**
- * A keyframe frozen at annotate drag-release, waiting for its note. The frame
+ * A keyframe frozen at annotate drag-release, or as a note opens, waiting for its note. The frame
  * is captured (and its seq allocated) IMMEDIATELY — before the composer or
  * keyboard can appear — so the annotation rect refers to exactly the pixels
  * the tester circled. `commit(noteTs)` emits it with ts = noteTs + 1ms: the
@@ -117,7 +145,8 @@ export interface HeldShot {
    * rects convert view points to image pixels with this scale.
    */
   scale: number;
-  commit(noteTs: string): void;
+  /** Without `noteTs` the frame keeps the moment it was taken, before the note. */
+  commit(noteTs?: string): void;
   discard(): void;
 }
 
@@ -157,13 +186,17 @@ export async function captureHeldShot(): Promise<HeldShot | null> {
     return null;
   }
   const route = eventRoute();
+  const takenAt = new Date().toISOString();
   let settled = false;
   return {
     scale: frameScale,
     commit: (noteTs) => {
       if (settled) return;
       settled = true;
-      void trackCapture(commitHeldShot(origin, seq, tmpUri, route, noteTs));
+      // 1ms after an annotation: later than it, earlier than anything else.
+      const ts = noteTs === undefined ? takenAt : new Date(Date.parse(noteTs) + 1).toISOString();
+      const reason = noteTs === undefined ? 'note' : 'annotate';
+      void trackCapture(commitHeldShot(origin, seq, tmpUri, route, ts, reason));
     },
     discard: () => {
       if (settled) return;
@@ -179,14 +212,13 @@ async function commitHeldShot(
   seq: number,
   tmpUri: string,
   route: { tabId: string; tabHost: string },
-  noteTs: string,
+  ts: string,
+  reason: 'annotate' | 'note',
 ): Promise<void> {
   if (!isSessionLive(origin)) return void discardTmp(tmpUri);
   countShot();
   notify();
-  // 1ms after the note: later than the note, earlier than anything else.
-  const ts = new Date(Date.parse(noteTs) + 1).toISOString();
-  const payload = { route: route.tabHost, reason: 'annotate' };
+  const payload = { route: route.tabHost, reason };
   try {
     const up = await uploadShot(origin, seq, tmpUri);
     if (!isSessionLive(origin)) return void discardTmp(tmpUri);
@@ -228,8 +260,10 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
   // pushed the event into B's stream.
   const origin = rec.sessionId;
   try {
-    await painted();
+    await painted(reason === 'nav' ? SCREEN_ARRIVES_MS : PAINT_MS);
     if (!isSessionLive(origin)) return;
+    // The picture's own route: a tap may move on while it is taken.
+    const route = eventRoute();
     // From here on a temp JPEG exists on disk, so every early return must clean
     // it up — an abandoned keyframe otherwise leaks a file per capture that
     // outlived its session.
@@ -242,7 +276,6 @@ async function doShoot(reason: 'nav' | 'touch' | 'start'): Promise<void> {
     countShot();
     notify();
     const ts = new Date().toISOString();
-    const route = eventRoute();
     const payload = { route: route.tabHost, reason };
     try {
       const up = await uploadShot(origin, seq, tmpUri);

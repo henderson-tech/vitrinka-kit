@@ -152,6 +152,26 @@ describe('keyframe session binding', () => {
   });
 });
 
+describe('a screen reached by a tap', () => {
+  it('gets its own keyframe once the throttle of the tap that opened it is over', async () => {
+    await shot.shoot('touch');
+    await shot.shoot('nav'); // refused: the tap's keyframe was just taken
+    expect(uploads).toHaveLength(1);
+    await new Promise((res) => setTimeout(res, 1300)); // throttle, then the screen's arrival
+    await queue.capturesSettled();
+    const shots = queue.__bufferForTests().filter((e) => e.kind === 'shot');
+    expect(shots.map((e) => (e.payload as { reason: string }).reason)).toEqual(['touch', 'nav']);
+  });
+
+  it('owes nothing to a recording that ended meanwhile', async () => {
+    await shot.shoot('touch');
+    await shot.shoot('nav');
+    queue.setState(session('sess-B'));
+    await new Promise((res) => setTimeout(res, 1300));
+    expect(uploads).toEqual(['sess-A']);
+  });
+});
+
 describe('held keyframes (annotate flow)', () => {
   const NOTE_TS = '2026-07-27T10:00:00.000Z';
 
@@ -172,6 +192,15 @@ describe('held keyframes (annotate flow)', () => {
     // The blob is on the server — the temp JPEG must not outlive the commit
     // (review an earlier review: the success path leaked one file per annotation).
     expect(deleted).toContain('/tmp/shot.jpg');
+  });
+
+  it('a plain note follows the screen it was opened on', async () => {
+    const held = await shot.captureHeldShot();
+    const { addNote } = (await import('../session')) as typeof import('../session');
+    addNote('about this screen', held);
+    await queue.capturesSettled();
+    const events = [...queue.__bufferForTests()].sort((a, b) => a.ts.localeCompare(b.ts) || a.seq - b.seq);
+    expect(events.map((e) => e.kind)).toEqual(['shot', 'note']);
   });
 
   it('a plain keyframe also releases its temp file after upload', async () => {

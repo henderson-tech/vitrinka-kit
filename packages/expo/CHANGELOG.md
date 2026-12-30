@@ -1,5 +1,16 @@
 # @vitrinka/expo
 
+## 0.3.1
+
+- **A note shows the screen it is about.** A plain note took no picture, so it
+  landed on the last one, often of another screen. The HUD now pictures the
+  screen before the note's sheet covers it; `addNote(text, held)` takes the
+  frame from `captureHeldShot()` for a host with a sheet of its own.
+- **A screen a tap opened has its own picture.** The tap pictured the screen it
+  left, and the navigation right after it fell into the throttle.
+- A navigation is pictured once its screen has slid in, and a keyframe carries
+  the route it was taken on, not the one a tap had moved to meanwhile.
+
 ## 0.3.0
 
 - **An app can drive the recorder itself (`@vitrinka/expo/recorder/host`).**

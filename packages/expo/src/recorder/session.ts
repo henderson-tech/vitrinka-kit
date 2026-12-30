@@ -310,7 +310,12 @@ export async function togglePause(): Promise<boolean> {
   return rec.paused;
 }
 
-export function addNote(text: string): void {
+/**
+ * A note belongs to the last picture before it. `held` is the screen as the note
+ * was opened, so the note never lands on the picture of an earlier screen.
+ */
+export function addNote(text: string, held?: HeldShot | null): void {
+  held?.commit();
   pushEvent('note', { text }, eventRoute());
 }
 
