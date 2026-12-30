@@ -271,6 +271,7 @@ describe('addAnnotation (region annotate)', () => {
     return {
       h,
       held: {
+        route: { tabId: 'root', tabHost: '/' },
         scale,
         commit: (ts: string) => h.commits.push(ts),
         discard: () => h.discards++,

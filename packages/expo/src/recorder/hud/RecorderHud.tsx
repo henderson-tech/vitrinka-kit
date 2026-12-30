@@ -39,6 +39,7 @@ import { KeyboardStickyView, useKeyboardAnimation } from 'react-native-keyboard-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getState, health, type RecorderHealthState } from '../queue';
+import { captureHeldShot, type HeldShot } from '../capture/shot';
 import { addNote, elapsedOf, subscribe, togglePause } from '../session';
 import { getRecorderStorage } from '../storage';
 import { annotateState, setAnnotating } from '../state';
@@ -290,9 +291,34 @@ export function RecorderHud({
       });
   };
 
+  // The screen as the note was opened, before the sheet and the keyboard cover it.
+  const heldRef = useRef<HeldShot | null>(null);
+  const openingNote = useRef(false);
+  const noteOpen = sheet === 'note';
+  useEffect(() => {
+    if (!noteOpen) return;
+    // Closed, dragged away or gone with its recording: only a sent note keeps the picture.
+    return () => {
+      heldRef.current?.discard();
+      heldRef.current = null;
+    };
+  }, [noteOpen]);
+  const openNote = () => {
+    if (openingNote.current || noteOpen) return;
+    openingNote.current = true;
+    void captureHeldShot()
+      .then((shot) => {
+        if (!getState()) return shot?.discard();
+        heldRef.current = shot;
+        setSheet('note');
+      })
+      .finally(() => {
+        openingNote.current = false;
+      });
+  };
   const sendNote = () => {
     const text = note.trim();
-    if (text) addNote(text);
+    if (text) addNote(text, heldRef.current);
     setNote('');
     setSheet(null);
   };
@@ -394,7 +420,7 @@ export function RecorderHud({
             >
               {rec.paused ? <Play size={15} color={FG} /> : <Pause size={15} color={FG} />}
             </TrayButton>
-            <TrayButton testID="vitrinka-recorder-note" label={labels.addNote} onPress={() => setSheet('note')} disabled={busy || rec.dead}>
+            <TrayButton testID="vitrinka-recorder-note" label={labels.addNote} onPress={openNote} disabled={busy || rec.dead}>
               <Pencil size={15} color={FG} />
             </TrayButton>
             <TrayButton

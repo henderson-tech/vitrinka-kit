@@ -10,7 +10,7 @@
     },
     "packages/expo": {
       "name": "@vitrinka/expo",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@vitrinka/link": "^0.1.2",
         "@vitrinka/redact": "^0.1.0",
