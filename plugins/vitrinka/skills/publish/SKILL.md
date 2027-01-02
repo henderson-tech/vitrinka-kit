@@ -11,6 +11,7 @@ Modes: `publish [session|journey|walkthrough|board]`. Everything captured lands 
 
 ## Pick the mode
 
+- Work done in Vorkee keeps its pictures by itself, on its task's board: publish nothing for it. This skill is for journeys, client walkthroughs and organized boards.
 - Capture procedure: `docs {topic: "guide:publish-capture"}` (CLI `vitrinka docs guide:publish-capture`).
 - `session`: a testing board that fills live while you build ("screenshot this as I go").
 - `journey`: a signpost flow map, screens wired by what was clicked; multi-step, branching, full-page.
