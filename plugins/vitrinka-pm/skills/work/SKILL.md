@@ -19,7 +19,7 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 - Never decide a human's call silently in code.
 - Print every `url` and `rendered` exactly as returned; never hand-compose a task URL.
 - Time stated by hand (`{kind:"work_entry"}`, `docs guide:work-time`) is the person's: write it only when they ask, never to log your own time (the hooks and runs measure it); in a task-bound checkout `vitrinka me time start` times the bound task with no argument.
-- The vitrinka-pm hooks run `vitrinka hook-context <verb>`: SessionStart `start` binds the session to the checkout's `vt-<id>` as a live run and prints the pickup, PreToolUse `touch` fires `path` todos, SessionEnd `task-end` ends the run, Stop `stop` gates the hand-back; Codex gets them from `vitrinka setup` (trusted once in `/hooks`); `vitrinka doctor` repairs them.
+- The vitrinka-pm lifecycle hooks bind the session to the checkout's `vt-<id>` as a live run and print the pickup on session start, fire `path` todos on file edits, end the run on session end, and gate the hand-back on stop. Inside Vorkee, the server runs these hooks across every provider automatically; standalone Claude Code and Codex sessions run `vitrinka hook-context <verb>` (set up via `vitrinka setup`; `vitrinka doctor` repairs them).
 
 ## work pickup <id|url>
 
@@ -64,7 +64,7 @@ Modes: `work pickup <id|url>` starts a task; `work handoff` ends it with `hand_b
 - Never attach the summary through `upload_task_file` yourself.
 - A bound memo run (`MEMO_RUN` set): run its keep step first (`memo promote <run> --plan`, decide, `--apply`), then pass `run` (`memo run locate <task> --json` → data.ref); never `--transcript` with it.
 - Ride the transcript only when the work passes to someone else: `vitrinka task handback --transcript` (`--transcript=<path>` for Codex); nothing archives one by itself.
-- The Stop gate (`vitrinka hook-context stop`) blocks a closing message with a `Next steps` heading while the bound task's live run has no newer hand-back: make the call, print `rendered`, stop; never drop the heading to dodge it.
+- The Stop gate (Vorkee's server hook or `vitrinka hook-context stop`) blocks a closing message with a `Next steps` heading while the bound task's live run has no newer hand-back: make the call, print `rendered`, stop; never drop the heading to dodge it.
 - MCP gone: `vitrinka task handback <workspace>/<id> - < body.json`; offline it queues (exit 0, `data.queued`); say so, never re-send.
 
 ## work spot <what>

@@ -24,7 +24,7 @@ Modes: `publish [session|journey|walkthrough|board]`. Everything captured lands 
 ## Delegate composition
 
 - Keep capture in this session: `--src`, `--state` and `--action` depend on the code you just wrote.
-- Dispatch compose-shaped work (structure pass, steps sections, summary card, walkthrough narrative, board suites) to Agent `subagent_type: "vitrinka:vitrinka-publisher"` in the background, `model` and `effort` set on the call.
+- Dispatch compose-shaped work (structure pass, steps sections, summary card, walkthrough narrative, board suites) in the background: on Claude Code use Agent `subagent_type: "vitrinka:vitrinka-publisher"` (`model` and `effort` set on the call); on other hosts with a subagent tool (such as Vorkee's `delegate_task` or a native subagent), spawn a background subagent using `references/publisher.md`; with no subagent tool, work inline from the same references and say so.
 - Run the initial import yourself so the URL exists at once: `vitrinka board create` (`--journey` for a tree); it is idempotent.
 - A capture push already lands on the `<project>-<branch>-<key>` board and prints its URL; import only for a custom `--slug`/`--title`.
 - A board about one PR names it: `--pr <owner/repo#n>` on the import, else `meta.pr` in the brief.
@@ -32,7 +32,6 @@ Modes: `publish [session|journey|walkthrough|board]`. Everything captured lands 
 - On its notification relay the server-returned URL, then apply each `writebacks` item: validate `ref` as a safe repo-relative path in the active worktree, replace it with the complete `md`, commit and push it with the current work, then `refresh {card, source, rev}` that card from the pushed content.
 - Report an unsafe or inapplicable write-back and never claim the publish complete; `writebacks: none` needs no repo action.
 - Never fabricate or predict the URL while the agent runs.
-- No Agent tool (Codex): work inline from the same references and say so.
 
 ## Every mode
 
